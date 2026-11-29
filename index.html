@@ -101,11 +101,37 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
 .foot{margin:4px 0 0;text-align:center;font-size:11.5px;line-height:1.6;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;transition:.25s;pointer-events:none;z-index:9;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.tabs[hidden]{display:none}
+.ob{display:flex;flex-direction:column;gap:18px;min-height:calc(100dvh - 120px)}
+.ob-top{display:flex;align-items:center;gap:12px}
+.ob-bar{flex:1;height:8px;border-radius:999px;background:#F1E3CF;overflow:hidden}
+.ob-bar i{display:block;height:100%;border-radius:999px;background:var(--brown)}
+.ob-opt{display:flex;align-items:center;gap:14px;padding:14px 16px;border:0;border-radius:22px;background:var(--card);box-shadow:var(--shadow);text-align:left;cursor:pointer;min-height:84px;width:100%}
+.ob-opt.on{background:var(--butter);box-shadow:inset 0 0 0 2.5px var(--brown)}
+.ob-dot{width:26px;height:26px;border-radius:50%;flex:none;background:#F1E3CF;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:700}
+.ob-opt.on .ob-dot{background:var(--brown)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:13px;font-weight:700}
+.field .box{display:flex;align-items:center;gap:8px;height:50px;padding:0 14px;border-radius:14px;background:var(--bg)}
+.field .box.bad{box-shadow:inset 0 0 0 2px #B23A26}
+.field input{flex:1;min-width:0;border:0;background:transparent;font-size:18px;font-weight:700;outline:none}
+.field .u{font-size:14px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.msg{margin:0;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.65}
+.msg.ok{background:var(--butter)}
+.msg.bad{background:#FBE0D8;color:#7A2A1C}
+.pref{min-height:46px;padding:0 16px;border:0;border-radius:999px;background:var(--card);box-shadow:0 4px 12px rgba(90,58,34,.08);font-size:15px;font-weight:700;cursor:pointer}
+.pref.on{background:var(--brown);color:#fff;box-shadow:none}
+.grow{flex:1}
+.nowrap{white-space:nowrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
 <body>
 <main class="app">
+
+<!-- ===== Onboarding ===== -->
+<section class="view" id="v-onboard" hidden><div class="ob" id="ob"></div></section>
 
 <!-- ===== 本週 ===== -->
 <section class="view" id="v-home">
@@ -124,7 +150,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
         <span class="big" id="doneCount">0</span>
         <span class="r" style="font-size:18px;color:var(--brown-ink)" id="habitTotal">/ 3 項</span>
       </div>
-      <a href="#plan" id="planLine" class="r" style="font-size:13px;text-underline-offset:3px">8 週計畫</a>
+      <a href="#plan" id="planLine" class="r" style="font-size:13px;text-underline-offset:3px">計畫</a>
     </div>
     <span id="heroArt"></span>
   </div>
@@ -177,21 +203,17 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
 
 <!-- ===== 8 週計畫 ===== -->
 <section class="view" id="v-plan" hidden>
-  <div class="title-row"><h1>8 週增重計畫</h1><span class="pill r" id="planWeekBadge"></span></div>
+  <div class="title-row"><h1 id="planTitle">計畫</h1><span class="pill r" id="planWeekBadge"></span></div>
   <div class="hero" style="flex-direction:column;align-items:stretch;gap:12px">
     <span class="r" style="font-size:13px;color:var(--brown-ink)" id="planRange"></span>
     <div class="row" style="justify-content:space-between">
-      <div style="display:flex;align-items:baseline;gap:8px"><span class="big">49</span><span class="r" style="font-size:19px;color:var(--brown-ink)">→ 52.2 kg</span></div>
+      <div style="display:flex;align-items:baseline;gap:8px"><span class="big" id="planFrom"></span><span class="r" style="font-size:19px;color:var(--brown-ink)" id="planTo"></span></div>
       <span id="planArt"></span>
     </div>
     <div style="height:12px;border-radius:999px;background:rgba(255,255,255,.7);overflow:hidden"><div id="planBar" style="height:100%;width:0;border-radius:999px;background:var(--brown)"></div></div>
     <span style="font-size:12.5px;color:var(--brown-ink)" id="planPace"></span>
   </div>
-  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
-    <div class="card" style="padding:14px;gap:4px"><span class="sub">體重</span><b class="r" style="font-size:18px;font-weight:400">+3.2 kg</b><span class="sub" style="font-size:11px">49 → 52.2</span></div>
-    <div class="card" style="padding:14px;gap:4px"><span class="sub">骨骼肌</span><b class="r" style="font-size:18px;font-weight:400">22 kg</b><span class="sub" style="font-size:11px">從 21.8 穩住</span></div>
-    <div class="card" style="padding:14px;gap:4px"><span class="sub">體脂肪率</span><b class="r" style="font-size:18px;font-weight:400">16–20%</b><span class="sub" style="font-size:11px">現在 18.2%</span></div>
-  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px" id="planStats"></div>
   <div class="card">
     <div class="row" style="justify-content:space-between;flex-wrap:wrap">
       <h2 style="font-size:16px">體重走勢</h2>
@@ -202,10 +224,11 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   <div class="card">
     <label for="wtInput" style="font-size:15px;font-weight:700">本週平均晨重 <span class="sub" style="display:inline;font-weight:400">（選填）</span></label>
     <p class="sub">量了幾次就把這週的平均填進來，用來對照目標線。</p>
-    <div class="row"><input id="wtInput" class="text-in" type="number" inputmode="decimal" step="0.1" min="30" max="100" placeholder="例如 49.4"><span style="font-weight:700">kg</span></div>
+    <div class="row"><input id="wtInput" class="text-in" type="number" inputmode="decimal" step="0.1" min="25" max="250" placeholder="這週的平均"><span style="font-weight:700">kg</span></div>
   </div>
   <div id="weekList" style="display:flex;flex-direction:column;gap:8px"></div>
-  <p class="foot">你提供的圖表是 9～10 週到 2/1，每週約 +0.3～0.35 kg。<br>壓縮成 8 週約每週 +0.4 kg，若體脂上升太快可以放慢，延長到 2/1 也沒關係。</p>
+  <p class="foot" id="planFoot"></p>
+  <button class="link" id="resetPlan" style="align-self:center">重新設定目標</button>
 </section>
 
 <!-- ===== 過去紀錄 ===== -->
@@ -270,7 +293,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
 <nav class="tabs" aria-label="主要分頁">
   <div class="tabs-in">
     <a class="tab" href="#home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.5 0 7.5 5 7.5 10.5S16 21 12 21s-7.5-2-7.5-7.5S7.5 3 12 3z"/><path d="M4.8 12c2.4-1.6 4.6 1.4 7.2 0s4.8-1.6 7.2 0"/></svg>本週</a>
-    <a class="tab" href="#plan" data-tab="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l5-6 4 3 7-9"/><path d="M15 7h5v5"/></svg>8 週計畫</a>
+    <a class="tab" href="#plan" data-tab="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l5-6 4 3 7-9"/><path d="M15 7h5v5"/></svg>計畫</a>
     <a class="tab" href="#history" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>過去</a>
     <a class="tab" href="#shop" data-tab="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18l-1.5 10.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5L3 9z"/><path d="M8 9l3.5-6M16 9l-3.5-6"/></svg>採買</a>
     <a class="tab" href="#notes" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>紀錄</a>
@@ -295,8 +318,8 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   function md(d){ return (d.getUTCMonth()+1) + '/' + d.getUTCDate(); }
   function rangeLabel(mon){ return md(mon) + ' – ' + md(addDays(mon, 6)); }
   function fromKey(k){ return new Date(k + 'T00:00:00Z'); }
-  var week, weekKey, nextKey;
-  function refreshWeek(){ week = mondayOf(taipeiNow()); weekKey = iso(week); nextKey = iso(addDays(week, 7)); }
+  var week, weekKey, nextKey, PLAN;
+  function refreshWeek(){ week = mondayOf(taipeiNow()); weekKey = iso(week); nextKey = iso(addDays(week, 7)); PLAN = getPlan(); }
   refreshWeek();
 
   // ---------- 地瓜插畫（使用者提供的水彩圖，裁切後放在 stamps/） ----------
@@ -317,7 +340,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     { id:'lift', title:'上半身重訓', goal:2, icon:'lift', when:'完成一次訓練後打卡，兩次至少隔一天',
       how:'推、拉、肩各挑一個動作，每個動作 3 組 8–12 下。\n兩次訓練之間至少休息一天，讓肌肉有時間恢復。' },
     { id:'weigh', title:'量晨重', goal:3, icon:'weigh', when:'起床上完廁所、早餐前量體重後打卡',
-      how:'固定同一台體重計、穿差不多的衣服。\n這裡只記錄量了幾次，平均體重可以填在「8 週計畫」。' }
+      how:'固定同一台體重計、穿差不多的衣服。\n這裡只記錄量了幾次，平均體重可以填在「計畫」分頁。' }
   ];
   function clone(x){ return JSON.parse(JSON.stringify(x)); }
   // 某週的習慣清單：有存就用；沒存就沿用之前最近一週的設定，沒有就用預設
@@ -432,38 +455,61 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     renderNext(); toast('已加到下週：' + name);
   });
 
-  // ---------- 8 週計畫 ----------
-  var PLAN = { start:'2026-11-23', weeks:8, from:49, to:52.2 };
+  // ---------- 計畫 ----------
+  // 有做過 onboarding 就用 bd:plan；沒有的話沿用最早那份 8 週增重計畫
+  var GOAL_NAME = { gain:'增重', lose:'減重', muscle:'增肌', keep:'維持' };
+  function getPlan(){
+    var p = load('bd:plan', null);
+    if(p) return { start:p.startWeek, weeks:p.weeks, from:p.startWeightKg, to:p.targetWeightKg, goal:p.goalType, fat:p.startBodyFatPct, fatTo:p.targetBodyFatPct, legacy:false };
+    return { start:'2026-11-23', weeks:8, from:49, to:52.2, goal:'gain', fat:18.2, fatTo:null, legacy:true };
+  }
+  function r1(v){ return Math.round(v*10)/10; }
+  function r2(v){ return Math.round(v*100)/100; }
+  function signed(v){ return (v > 0 ? '+' : '') + v; }
   function planMonday(i){ return addDays(fromKey(PLAN.start), (i-1)*7); }
   function planWeekOf(key){ return Math.floor((fromKey(key) - fromKey(PLAN.start)) / (7*864e5)) + 1; }
   function targetAt(i){ return Math.round((PLAN.from + (PLAN.to-PLAN.from) * i / PLAN.weeks) * 10) / 10; }
   function planHeadline(){
     var w = planWeekOf(weekKey);
-    if(w < 1) return '8 週計畫尚未開始';
-    if(w > PLAN.weeks) return '8 週計畫已完成';
-    return '8 週計畫第 ' + w + ' 週 · 目標 ' + targetAt(w) + ' kg';
+    if(w < 1) return PLAN.weeks + ' 週計畫尚未開始';
+    if(w > PLAN.weeks) return PLAN.weeks + ' 週計畫已完成';
+    return PLAN.weeks + ' 週計畫第 ' + w + ' 週 · 目標 ' + targetAt(w) + ' kg';
   }
   function renderPlan(){
     refreshWeek();
     var cur = planWeekOf(weekKey);
+    var total = r1(PLAN.to - PLAN.from), perWeek = r2((PLAN.to - PLAN.from) / PLAN.weeks);
     document.getElementById('planArt').innerHTML = art('weigh', 70);
+    document.getElementById('planTitle').textContent = PLAN.weeks + ' 週' + (GOAL_NAME[PLAN.goal] || '') + '計畫';
+    document.getElementById('planFrom').textContent = PLAN.from;
+    document.getElementById('planTo').textContent = '→ ' + PLAN.to + ' kg';
+    document.getElementById('planStats').innerHTML = [
+      ['體重', signed(total) + ' kg', PLAN.from + ' → ' + PLAN.to],
+      ['每週', signed(perWeek) + ' kg', '共 ' + PLAN.weeks + ' 週'],
+      ['體脂肪率', PLAN.fatTo ? PLAN.fatTo + '%' : '維持', PLAN.fat ? '現在 ' + PLAN.fat + '%' : '未填']
+    ].map(function(x){ return '<div class="card" style="padding:14px;gap:4px"><span class="sub">'+x[0]+'</span><b class="r nowrap" style="font-size:18px;font-weight:400">'+x[1]+'</b><span class="sub nowrap" style="font-size:11px">'+x[2]+'</span></div>'; }).join('');
+    document.getElementById('planFoot').innerHTML = PLAN.legacy
+      ? '這是最早設定的 8 週計畫。按下面的「重新設定目標」，可以依身高體重重新算週數和習慣卡。'
+      : '目標體重和週數是在設定時依健康速度算出來的。';
     document.getElementById('planRange').textContent = md(planMonday(1)) + ' – ' + md(addDays(planMonday(PLAN.weeks), 6));
     document.getElementById('planWeekBadge').textContent = cur < 1 ? '尚未開始' : cur > PLAN.weeks ? '已完成' : '第 ' + cur + ' / ' + PLAN.weeks + ' 週';
     var latest = null;
     for(var i=1;i<=PLAN.weeks;i++){ var v = load('bd:wt:'+iso(planMonday(i)), null); if(v) latest = v; }
-    var pct = latest ? (latest-PLAN.from)/(PLAN.to-PLAN.from) : (cur-1)/PLAN.weeks;
+    var pct = (latest && total) ? (latest-PLAN.from)/(PLAN.to-PLAN.from) : (cur-1)/PLAN.weeks;
     document.getElementById('planBar').style.width = (Math.max(0, Math.min(1, pct))*100).toFixed(0) + '%';
     document.getElementById('planPace').textContent = latest
-      ? '最近一週平均 ' + latest + ' kg，已增加 ' + (Math.round((latest-PLAN.from)*10)/10) + ' kg'
-      : '每週約 +0.4 kg，填入每週平均晨重就能看到進度';
+      ? '最近一週平均 ' + latest + ' kg，和起始相比 ' + signed(r1(latest-PLAN.from)) + ' kg'
+      : '每週約 ' + signed(perWeek) + ' kg，填入每週平均晨重就能看到進度';
     document.getElementById('wtInput').value = load('bd:wt:'+weekKey, '') || '';
 
-    var W = 320, H = 150, pl = 34, pr = 10, pt = 10, pb = 24, lo = 48.5, hi = 52.7;
+    var W = 320, H = 150, pl = 34, pr = 10, pt = 10, pb = 24, lo = Math.min(PLAN.from, PLAN.to) - 0.5, hi = Math.max(PLAN.from, PLAN.to) + 0.5;
     function x(i){ return pl + (W-pl-pr) * i / PLAN.weeks; }
     function y(v){ return pt + (H-pt-pb) * (hi - v) / (hi - lo); }
     var s = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="目標體重與每週平均體重走勢">';
-    [49,50,51,52].forEach(function(v){ s += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#F0E2CF"/><text x="'+(pl-6)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="10" fill="#80634B">'+v+'</text>'; });
-    for(var j=0;j<=PLAN.weeks;j++) s += '<text x="'+x(j)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10" fill="#80634B">'+(j===0?'起':j)+'</text>';
+    var ticks = [], tStep = (hi - lo) > 8 ? 2 : 1; for(var tv = Math.ceil(lo); tv <= hi; tv += tStep) ticks.push(tv);
+    var xStep = PLAN.weeks > 12 ? Math.ceil(PLAN.weeks / 8) : 1;
+    ticks.forEach(function(v){ s += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#F0E2CF"/><text x="'+(pl-6)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="10" fill="#80634B">'+v+'</text>'; });
+    for(var j=0;j<=PLAN.weeks;j+=xStep) s += '<text x="'+x(j)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10" fill="#80634B">'+(j===0?'起':j)+'</text>';
     s += '<line x1="'+x(0)+'" y1="'+y(PLAN.from)+'" x2="'+x(PLAN.weeks)+'" y2="'+y(PLAN.to)+'" stroke="#D9B07E" stroke-width="2" stroke-dasharray="5 5"/>';
     var pts = [[0, PLAN.from]];
     for(var k=1;k<=PLAN.weeks;k++){ var vv = load('bd:wt:'+iso(planMonday(k)), null); if(vv) pts.push([k, Math.max(lo, Math.min(hi, vv))]); }
@@ -508,35 +554,39 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
       return '<article class="card" style="gap:6px">' +
         '<div class="row" style="justify-content:space-between"><span class="r" style="font-size:17px">'+rangeLabel(fromKey(k))+(k===weekKey?' · 本週':'')+'</span>' +
         '<span class="done-tag" style="background:'+(r.done===r.total&&r.total?'var(--yellow)':'var(--pill)')+'">達成 '+r.done+' / '+r.total+'</span></div>' +
-        ((pw>=1&&pw<=PLAN.weeks)||wt ? '<p class="sub">'+(pw>=1&&pw<=PLAN.weeks?'8 週計畫第 '+pw+' 週':'')+(wt?' · 平均晨重 '+wt+' kg':'')+'</p>' : '') +
+        ((pw>=1&&pw<=PLAN.weeks)||wt ? '<p class="sub">'+(pw>=1&&pw<=PLAN.weeks?PLAN.weeks+' 週計畫第 '+pw+' 週':'')+(wt?' · 平均晨重 '+wt+' kg':'')+'</p>' : '') +
         rows + '</article>';
     }).join('') + (keys.length <= 1 ? '<p class="foot">下週一之後，這裡就會出現上一週的紀錄。</p>' : '');
   }
 
   // ---------- 採買 ----------
-  var BASE = [
-    { name:'主食', items:['白米','藜麥','地瓜'] },
-    { name:'蛋白質', items:['雞蛋','新鮮去骨雞腿'] },
-    { name:'蔬果', items:['紅蘿蔔','蘋果','藍莓'] },
-    { name:'加餐常備', items:['橄欖油'] }
-  ];
-  function shopState(){ return load('bd:shop', { checked:{}, extra:[] }); }
-  function allItems(s){ var a = []; BASE.forEach(function(g){ a = a.concat(g.items); }); return a.concat(s.extra); }
+  // bd:shop = { items:[{ name, group, source, sourceRef }], checked:{ name:true }, removed:[name] }
+  var OLD_BASE = [['主食',['白米','藜麥','地瓜']], ['蛋白質',['雞蛋','新鮮去骨雞腿']], ['蔬果',['紅蘿蔔','蘋果','藍莓']], ['加餐常備',['橄欖油']]];
+  function shopState(){
+    var s = load('bd:shop', null) || { checked:{}, extra:[] };
+    if(!s.items){ // 舊格式：固定分類加上自己加的
+      var items = [];
+      OLD_BASE.forEach(function(g){ g[1].forEach(function(n){ items.push({ name:n, group:g[0], source:'custom' }); }); });
+      (s.extra || []).forEach(function(n){ items.push({ name:n, group:'自己加的', source:'custom' }); });
+      s = { items:items, checked:s.checked || {}, removed:[] };
+    }
+    return s;
+  }
   function renderShop(){
-    var s = shopState(), groups = BASE.slice();
-    if(s.extra.length) groups.push({ name:'自己加的', items:s.extra, custom:true });
-    document.getElementById('groups').innerHTML = groups.map(function(g){
+    var s = shopState(), groups = [], byName = {};
+    s.items.forEach(function(it){ if(!byName[it.group]){ byName[it.group] = { name:it.group, ref:it.sourceRef, items:[] }; groups.push(byName[it.group]); } byName[it.group].items.push(it.name); });
+    document.getElementById('groups').innerHTML = groups.length ? groups.map(function(g){
       var n = g.items.filter(function(x){ return s.checked[x]; }).length;
-      return '<div style="display:flex;flex-direction:column;gap:8px"><div class="group-h"><h2>'+g.name+'</h2><span class="sub">'+n+' / '+g.items.length+'</span></div><div class="items">' +
+      return '<div style="display:flex;flex-direction:column;gap:8px"><div class="group-h"><h2>'+esc(g.name)+'</h2><span class="sub">'+(g.ref?'來自：'+esc(g.ref)+' · ':'')+n+' / '+g.items.length+'</span></div><div class="items">' +
         g.items.map(function(it){
           var on = !!s.checked[it];
           return '<label class="item'+(on?' on':'')+'"><input type="checkbox" data-item="'+esc(it)+'"'+(on?' checked':'')+'><span class="name">'+esc(it)+'</span>'+(on?'<span class="tag">已備妥</span>':'')+
-            (g.custom?'<button type="button" class="del" data-del="'+esc(it)+'" aria-label="刪除 '+esc(it)+'">×</button>':'')+'</label>';
+            '<button type="button" class="del" data-del="'+esc(it)+'" aria-label="刪除 '+esc(it)+'">×</button></label>';
         }).join('') + '</div></div>';
-    }).join('');
-    var all = allItems(s), rd = all.filter(function(x){ return s.checked[x]; }).length;
+    }).join('') : '<p class="sub" style="text-align:center;padding:12px">清單是空的，從下面新增食材。</p>';
+    var rd = s.items.filter(function(x){ return s.checked[x.name]; }).length;
     document.getElementById('readyN').textContent = rd;
-    document.getElementById('totalN').textContent = all.length;
+    document.getElementById('totalN').textContent = s.items.length;
     document.getElementById('clearShop').disabled = rd === 0;
     document.querySelectorAll('.mealArt').forEach(function(el){ if(!el.innerHTML) el.innerHTML = art(el.dataset.art, 60); });
   }
@@ -548,13 +598,16 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   document.getElementById('groups').addEventListener('click', function(e){
     var b = e.target.closest('[data-del]'); if(!b) return; e.preventDefault();
     var s = shopState(), k = b.dataset.del;
-    s.extra = s.extra.filter(function(x){ return x !== k; }); delete s.checked[k]; save('bd:shop', s); renderShop();
+    s.items = s.items.filter(function(x){ return x.name !== k; }); delete s.checked[k];
+    if(s.removed.indexOf(k) < 0) s.removed.push(k);
+    save('bd:shop', s); renderShop(); toast('已刪除「' + k + '」');
   });
   document.getElementById('clearShop').addEventListener('click', function(){ var s = shopState(); s.checked = {}; save('bd:shop', s); renderShop(); toast('已全部取消勾選'); });
   document.getElementById('addForm').addEventListener('submit', function(e){
     e.preventDefault(); var inp = document.getElementById('addInput'), v = inp.value.trim(); if(!v) return;
-    var s = shopState(); if(allItems(s).indexOf(v) >= 0){ toast('清單裡已經有了'); return; }
-    s.extra.push(v); save('bd:shop', s); inp.value = ''; renderShop();
+    var s = shopState(); if(s.items.some(function(x){ return x.name === v; })){ toast('清單裡已經有了'); return; }
+    s.items.push({ name:v, group:'自己加的', source:'custom' }); s.removed = s.removed.filter(function(x){ return x !== v; });
+    save('bd:shop', s); inp.value = ''; renderShop();
   });
 
   // ---------- 備註 ----------
@@ -581,15 +634,258 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     });
   });
 
+  // ---------- Onboarding ----------
+  // 規則說明在 docs/data-model.md。門檻是示意數字，上線前需要營養師確認。
+  var GOALS = [
+    { id:'gain', title:'增重', sub:'體重偏輕，想健康地多長一點', icon:'bowl' },
+    { id:'lose', title:'減重、減脂', sub:'想慢慢降體重或體脂', icon:'run' },
+    { id:'muscle', title:'增肌', sub:'體重差不多，想多長肌肉', icon:'lift' },
+    { id:'keep', title:'維持健康', sub:'保持現在的體重，養成好習慣', icon:'heart' }
+  ];
+  var PREFS = [['fiber','多吃膳食纖維'], ['allergy','少吃過敏食物'], ['protein','多吃蛋白質'], ['water','多喝水'], ['sugar','少喝含糖飲料'], ['processed','少吃加工食品'], ['regular','三餐定時']];
+  var OB_STEPS = ['login', 'goal', 'body', 'diet', 'weeks', 'cards', 'shop'];
+  var ob = null;
+
+  function newDraft(){
+    var p = load('bd:plan', null) || {};
+    var prefs = {}; (p.dietPrefs || []).forEach(function(c){ prefs[c] = true; });
+    return { step:'login', goal:p.goalType || 'gain', h:p.heightCm || '', w:'', f:'', tw:'', tf:'', prefs:prefs, note:p.dietNote || '', pace:'steady', cards:null, shop:null, cardsFor:'' };
+  }
+  function num(v){ var n = parseFloat(v); return isNaN(n) ? null : n; }
+  function prefLabel(code){ var f = PREFS.filter(function(x){ return x[0] === code; })[0]; return f ? f[1] : code; }
+
+  // 身體數據檢查：目標 BMI 要在 18.5–27，否則擋下
+  function checkBody(){
+    var h = num(ob.h), w = num(ob.w), tw = num(ob.tw);
+    if(!h || !w || !tw) return { ok:false, quiet:true, msg:'請填入身高、現在體重和目標體重。' };
+    if(h < 100 || h > 230 || w < 25 || w > 250) return { ok:false, msg:'身高或體重看起來不太對，請再確認一次。' };
+    var m2 = (h/100) * (h/100), bmi = r1(tw / m2), lo = Math.ceil(18.5*m2*10)/10, hi = Math.floor(24*m2*10)/10;
+    if(tw / m2 < 18.5 || tw / m2 > 27) return { ok:false, bad:true, msg:'目標體重 ' + tw + ' kg 的 BMI 是 ' + bmi + (tw / m2 < 18.5 ? '，低於' : '，高於') + '健康範圍。以你的身高，健康體重大約是 ' + lo + '–' + hi + ' kg。請調整目標再繼續。' };
+    if(ob.goal === 'gain' && tw <= w) return { ok:false, bad:true, msg:'你選的是增重，目標體重要比現在的體重高。' };
+    if(ob.goal === 'lose' && tw >= w) return { ok:false, bad:true, msg:'你選的是減重，目標體重要比現在的體重低。' };
+    var cb = w / m2, extra = (cb < 18.5 || cb > 27) ? '你現在的 BMI 是 ' + r1(cb) + '，不在一般健康範圍內，建議也和醫師聊聊。' : '';
+    return { ok:true, msg:'目標體重的 BMI 是 ' + bmi + '，在健康範圍內。' + extra };
+  }
+
+  // 依體重差距算出兩個健康的週數
+  function weekOptions(){
+    var w = num(ob.w), tw = num(ob.tw), delta = Math.abs(tw - w), gain = tw >= w;
+    if(delta < 0.3) return { delta:delta, gain:gain, flat:true, list:[{ id:'steady', weeks:12, name:'慢慢養成' }, { id:'fast', weeks:8, name:'短一點' }] };
+    var slow = gain ? 0.25 : w * 0.005, fast = gain ? 0.5 : w * 0.01;
+    var wFast = Math.min(50, Math.max(4, Math.ceil(delta / fast))), wSlow = Math.min(52, Math.max(4, Math.ceil(delta / slow)));
+    if(wSlow - wFast < 2) wSlow = wFast + 2;
+    return { delta:delta, gain:gain, slow:slow, fast:fast, list:[{ id:'steady', weeks:wSlow, name:'穩穩來' }, { id:'fast', weeks:wFast, name:'快一點' }] };
+  }
+
+  // 依主要目標產生三張習慣卡
+  function genCards(){
+    var picked = PREFS.filter(function(x){ return ob.prefs[x[0]]; }).map(function(x){ return x[1]; });
+    var also = picked.length ? '\n順便留意：' + picked.join('、') + '。' : '';
+    var T = {
+      gain: [
+        { id:'snack', kind:'diet', title:'多吃一份加餐', goal:7, icon:'bowl', when:'吃完一份額外加餐後打卡', how:'在三餐之外多吃一份，用平常吃得習慣的食材就好，例如地瓜配蛋、白飯加橄欖油。' },
+        { id:'lift', kind:'strength', title:'上半身重訓', goal:2, icon:'lift', when:'完成一次訓練後打卡，兩次至少隔一天', how:'推、拉、肩各挑一個動作，每個動作 3 組 8–12 下。讓多吃進去的熱量長成肌肉。' },
+        { id:'cardio', kind:'cardio', title:'輕鬆快走 20 分鐘', goal:2, icon:'run', when:'走完後打卡', how:'維持心肺和食慾。增重期間不用多，輕鬆就好。' }
+      ],
+      lose: [
+        { id:'diet', kind:'diet', title:'每餐先吃菜和蛋白質', goal:7, icon:'bowl', when:'當天三餐都做到後打卡', how:'先吃蔬菜和蛋白質，最後才吃澱粉，比較容易有飽足感。' },
+        { id:'strength', kind:'strength', title:'全身重訓', goal:2, icon:'lift', when:'完成一次訓練後打卡', how:'減重時做重訓可以留住肌肉。深蹲、推、拉各一個動作，每個 3 組。' },
+        { id:'cardio', kind:'cardio', title:'快走或慢跑 30 分鐘', goal:3, icon:'run', when:'完成後打卡', how:'微喘、還能說話的強度就夠。' }
+      ],
+      muscle: [
+        { id:'diet', kind:'diet', title:'每餐吃夠蛋白質', goal:7, icon:'bowl', when:'當天三餐都有一份蛋白質後打卡', how:'每餐至少一個手掌大的蛋白質，例如雞蛋、雞腿、豆腐。' },
+        { id:'strength', kind:'strength', title:'重訓', goal:3, icon:'lift', when:'完成一次訓練後打卡，同部位隔一天', how:'每次 4–5 個動作，每個 3 組 8–12 下，重量慢慢往上加。' },
+        { id:'cardio', kind:'cardio', title:'輕鬆有氧 20 分鐘', goal:1, icon:'run', when:'完成後打卡', how:'維持心肺就好，不用多。' }
+      ],
+      keep: [
+        { id:'diet', kind:'diet', title:'三餐定時定量', goal:7, icon:'bowl', when:'當天三餐都有吃後打卡', how:'不跳餐、不暴食，每餐都有菜、有蛋白質。' },
+        { id:'strength', kind:'strength', title:'全身重訓', goal:2, icon:'lift', when:'完成一次訓練後打卡', how:'深蹲、推、拉各一個動作，每個 3 組。' },
+        { id:'cardio', kind:'cardio', title:'快走 30 分鐘', goal:3, icon:'run', when:'完成後打卡', how:'微喘、還能說話的強度就夠。' }
+      ]
+    };
+    var cards = clone(T[ob.goal] || T.keep);
+    cards[0].how += also;
+    return cards;
+  }
+
+  // 依習慣卡和飲食習慣產生採買建議
+  function genShop(){
+    var diet = ob.cards[0], strength = ob.cards[1];
+    var byGoal = { gain:['每天加餐', ['地瓜','雞蛋','白米','橄欖油']], lose:['每餐的菜和蛋白質', ['青花菜','雞胸肉','雞蛋','糙米']], muscle:['每餐的蛋白質', ['雞蛋','新鮮去骨雞腿','白米','地瓜']], keep:['三餐基本', ['白米','雞蛋','青菜','蘋果']] };
+    var g = byGoal[ob.goal] || byGoal.keep, items = [], seen = {};
+    function add(name, group, source, ref){ if(seen[name]) return; seen[name] = true; items.push({ name:name, group:group, source:source, sourceRef:ref }); }
+    g[1].forEach(function(n){ add(n, g[0], 'habit', diet.title); });
+    if(ob.prefs.fiber) ['藜麥','紅蘿蔔','蘋果','藍莓'].forEach(function(n){ add(n, '膳食纖維', 'diet_pref', '多吃膳食纖維'); });
+    if(ob.prefs.protein) ['雞蛋','新鮮去骨雞腿','豆腐'].forEach(function(n){ add(n, '蛋白質', 'diet_pref', '多吃蛋白質'); });
+    ['新鮮去骨雞腿'].forEach(function(n){ add(n, '重訓後的蛋白質', 'habit', strength.title); });
+    return { items:items, have:{}, gone:{} };
+  }
+
+  function obTop(n){
+    var back = '<button type="button" class="back" data-act="back" aria-label="上一步" style="border:0;cursor:pointer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#4A2F1D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>';
+    return '<div class="ob-top">' + back + (n ? '<div class="ob-bar"><i style="width:'+(n*20)+'%"></i></div><span class="sub nowrap" style="font-weight:700">'+n+' / 5</span>' : '<span class="done-tag nowrap">習慣卡設定完成</span>') + '</div>';
+  }
+  function obHead(title, sub){ return '<div><h1>'+title+'</h1><p class="sub" style="font-size:14px;margin-top:6px">'+sub+'</p></div>'; }
+  function field(key, label, unit, optional){
+    return '<div class="field"><label for="ob-'+key+'">'+label+(optional?' <span class="sub" style="display:inline;font-weight:400">選填</span>':'')+'</label><div class="box" id="box-'+key+'"><input id="ob-'+key+'" data-f="'+key+'" inputmode="decimal" autocomplete="off" value="'+esc(ob[key])+'"'+(optional?' placeholder="可不填"':'')+'><span class="u">'+unit+'</span></div></div>';
+  }
+  var CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  function renderOnboard(){
+    var el = document.getElementById('ob'), h = '';
+    if(ob.step === 'login'){
+      var hasData = keysWith('bd:week:').length > 0;
+      h = '<div style="display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:28px;text-align:center">' +
+        '<div style="width:190px;height:190px;border-radius:50%;background:var(--butter);display:flex;align-items:center;justify-content:center">'+art('star', 150, '微笑的地瓜')+'</div>' +
+        '<div><h1 style="font-size:34px;font-weight:800">BetterDay</h1><p class="r" style="margin:8px 0 0;font-size:17px;line-height:1.6;color:var(--muted)">每天集一顆地瓜<br>慢慢走到你的目標體重</p></div></div>' +
+        '<div class="grow"></div>' +
+        '<div style="display:flex;flex-direction:column;gap:12px">' +
+        '<button class="btn" data-act="provider" data-p="Apple" style="background:var(--ink);color:#fff">使用 Apple 帳號繼續</button>' +
+        '<button class="btn" data-act="provider" data-p="Google" style="background:var(--card);box-shadow:var(--shadow)">使用 Google 帳號繼續</button>' +
+        '<button class="btn" data-act="provider" data-p="LINE" style="background:var(--card);box-shadow:var(--shadow)">使用 LINE 帳號繼續</button>' +
+        '<button class="btn btn-ghost" data-act="provider" data-p="Email">使用 Email 註冊或登入</button>' +
+        '<button class="btn btn-main" data-act="next" style="flex:none;margin-top:6px">先不登入，直接開始</button></div>' +
+        (hasData ? '<button class="link" data-act="skip" style="align-self:center">我已經在用了，略過設定</button>' : '') +
+        '<p class="foot">帳號登入還沒開放，目前資料只存在這台裝置。</p>';
+    } else if(ob.step === 'goal'){
+      h = obTop(1) + obHead('你最想達成什麼？', '選一個主要目標，之後的習慣卡會跟著它安排。') +
+        '<div style="display:flex;flex-direction:column;gap:12px">' + GOALS.map(function(g){
+          var on = ob.goal === g.id;
+          return '<button type="button" class="ob-opt'+(on?' on':'')+'" data-act="goal" data-id="'+g.id+'" aria-pressed="'+on+'">'+art(g.icon, 58)+'<span class="grow" style="display:flex;flex-direction:column;gap:3px"><span class="r" style="font-size:19px">'+g.title+'</span><span class="sub">'+g.sub+'</span></span><span class="ob-dot">'+(on?CHECK:'')+'</span></button>';
+        }).join('') + '</div><div class="grow"></div><button class="btn btn-main" data-act="next" style="flex:none">下一步</button>';
+    } else if(ob.step === 'body'){
+      h = obTop(2) + obHead('現在的你，和想去的地方', '目標：' + GOAL_NAME[ob.goal] + '。體脂不知道可以先不填。') +
+        '<div class="card"><h2 style="font-size:17px">現在</h2>' + field('h', '身高', 'cm') + '<div class="grid2">' + field('w', '體重', 'kg') + field('f', '體脂', '%', true) + '</div></div>' +
+        '<div class="card"><h2 style="font-size:17px">目標</h2><div class="grid2">' + field('tw', '目標體重', 'kg') + field('tf', '目標體脂', '%', true) + '</div><p class="msg" id="obMsg" role="status"></p></div>' +
+        '<div class="grow"></div><button class="btn btn-main" id="obNext" data-act="next" style="flex:none">下一步</button>';
+    } else if(ob.step === 'diet'){
+      h = obTop(3) + obHead('還有想改善的飲食習慣嗎？', '可以複選，也可以略過。選了的會放進你的飲食習慣卡和採買清單。') +
+        '<div class="chips" style="gap:10px">' + PREFS.map(function(p){ var on = !!ob.prefs[p[0]]; return '<button type="button" class="pref'+(on?' on':'')+'" data-act="pref" data-id="'+p[0]+'" aria-pressed="'+on+'">'+p[1]+'</button>'; }).join('') + '</div>' +
+        '<div class="card"><label for="ob-note" class="r" style="font-size:17px">其他想改善的</label><textarea id="ob-note" data-f="note" style="min-height:110px" placeholder="例如：我對高組織胺的食物會起疹，想少吃隔夜菜和加工肉">'+esc(ob.note)+'</textarea><p class="sub">過敏或醫囑相關的飲食限制，請以醫師的建議為準。</p></div>' +
+        '<div class="grow"></div><button class="btn btn-main" data-act="next" style="flex:none">下一步</button>';
+    } else if(ob.step === 'weeks'){
+      var o = weekOptions(), w = num(ob.w), tw = num(ob.tw), verb = o.gain ? '增加' : '減少';
+      var rule = o.flat ? '你的目標體重和現在差不多，所以用養成習慣需要的時間來排：8 週或 12 週。'
+        : o.gain ? '健康的增重速度是每週 0.25 到 0.5 kg。把你要增加的 ' + r1(o.delta) + ' kg 分別用這兩個速度換算，就是這兩個週數。更快的容易長成脂肪，所以不提供。'
+        : '健康的減重速度是每週體重的 0.5% 到 1%，以你來說是 ' + r2(o.slow) + ' 到 ' + r2(o.fast) + ' kg。把你要減少的 ' + r1(o.delta) + ' kg 用這兩個速度換算，就是這兩個週數。';
+      h = obTop(4) + obHead('想用多久達成？', o.flat ? '選一個養成習慣的長度。' : '依你要' + verb + '的幅度，算出兩個健康的速度。') +
+        '<div class="hero" style="padding:14px 18px;gap:14px">'+art('weigh', 56)+'<div style="display:flex;flex-direction:column;gap:2px"><span class="nowrap" style="font-size:22px;font-weight:800;color:var(--brown-ink)">'+w+' → '+tw+' kg</span><span class="sub nowrap">'+(o.flat?'維持在這個體重附近':'一共要'+verb+' '+r1(o.delta)+' kg')+'</span></div></div>' +
+        '<div style="display:flex;flex-direction:column;gap:12px">' + o.list.map(function(x){
+          var on = ob.pace === x.id, per = r2((tw - w) / x.weeks);
+          var note = o.flat ? (x.id === 'steady' ? '時間長一點，習慣比較穩。' : '先試一輪，結束後可以再設定。')
+            : x.id === 'steady' ? (o.gain ? '比較不容易囤積脂肪，飲食調整的幅度小，容易持續。' : '比較不容易流失肌肉，也不用吃得太少，容易持續。')
+            : (o.gain ? '在健康速度的上限內，但每天要明顯多吃。吃不下時可以重新設定成較長的週數。' : '在健康速度的上限內，但飲食要控制得比較嚴。太累時可以重新設定成較長的週數。');
+          return '<button type="button" class="ob-opt'+(on?' on':'')+'" data-act="pace" data-id="'+x.id+'" aria-pressed="'+on+'" style="flex-direction:column;align-items:stretch;gap:8px">' +
+            '<span class="row"><span style="font-size:30px;font-weight:800;line-height:1">'+x.weeks+'</span><span class="r nowrap" style="font-size:18px">週 · '+x.name+'</span><span class="grow"></span>'+(x.id==='steady'?'<span class="done-tag nowrap">推薦</span>':'')+'<span class="ob-dot">'+(on?CHECK:'')+'</span></span>' +
+            (o.flat ? '' : '<span style="font-size:16px;font-weight:700;color:var(--brown-ink)">每週約 '+signed(per)+' kg</span>') + '<span class="sub">'+note+'</span></button>';
+        }).join('') + '</div>' +
+        '<p class="msg" style="background:var(--card)"><b>這兩個數字怎麼來的？</b><br>'+rule+'</p>' +
+        '<div class="grow"></div><button class="btn btn-main" data-act="next" style="flex:none">幫我安排習慣</button>';
+    } else if(ob.step === 'cards'){
+      var KIND = { diet:'飲食調整', strength:'無氧', cardio:'有氧' }, wk = weekOptions().list.filter(function(x){ return x.id === ob.pace; })[0].weeks;
+      h = obTop(5) + obHead('你的三張習慣卡', GOAL_NAME[ob.goal] + ' · ' + wk + ' 週 · ' + num(ob.w) + ' → ' + num(ob.tw) + ' kg<br>每完成一次，就蓋一顆地瓜章。') +
+        ob.cards.map(function(c, i){
+          return '<article class="card"><div class="habit-head"><span class="habit-icon">'+art(c.icon, 50)+'</span><div style="min-width:0"><span style="font-size:12px;font-weight:700;color:var(--brown-ink)">'+KIND[c.kind]+'</span><h2 class="nowrap">'+esc(c.title)+'</h2></div></div>' +
+            '<p class="sub" style="white-space:pre-line">'+esc(c.how)+'</p>' +
+            '<div class="row" style="justify-content:space-between;padding:6px 6px 6px 14px;border-radius:16px;background:var(--bg)" role="group" aria-label="'+esc(c.title)+' 每週次數"><span class="nowrap" style="font-size:14px;font-weight:700">每週次數</span><div class="stepper">' +
+            '<button type="button" class="icon-btn" style="width:44px;height:44px" data-act="cgoal" data-i="'+i+'" data-d="-1" aria-label="減少一次"'+(c.goal<=1?' disabled':'')+'>−</button><span class="nowrap">'+c.goal+' 次</span>' +
+            '<button type="button" class="icon-btn" style="width:44px;height:44px" data-act="cgoal" data-i="'+i+'" data-d="1" aria-label="增加一次"'+(c.goal>=14?' disabled':'')+'>+</button></div></div></article>';
+        }).join('') +
+        '<button class="btn btn-main" data-act="next" style="flex:none">就用這三張</button><p class="foot">之後每週都可以再新增或調整。</p>';
+    } else if(ob.step === 'shop'){
+      var groups = [], by = {}, toBuy = 0;
+      ob.shop.items.forEach(function(it){ if(ob.shop.gone[it.name]) return; if(!by[it.group]){ by[it.group] = { name:it.group, ref:it.sourceRef, items:[] }; groups.push(by[it.group]); } by[it.group].items.push(it.name); if(!ob.shop.have[it.name]) toBuy++; });
+      h = obTop(0) + obHead('幫你準備了採買清單', '依你的習慣卡挑的。家裡已經有的打勾，不需要的刪掉。') +
+        '<div class="hero" style="padding:12px 18px;justify-content:space-between"><span class="nowrap" style="font-size:14px">還要買</span><span class="nowrap" style="font-size:22px;font-weight:800;color:var(--brown-ink)">'+toBuy+' 項</span></div>' +
+        groups.map(function(g){
+          return '<div style="display:flex;flex-direction:column;gap:8px"><div class="group-h"><h2 class="nowrap">'+esc(g.name)+'</h2><span class="sub nowrap">來自：'+esc(g.ref)+'</span></div><div class="items">' + g.items.map(function(n){
+            var on = !!ob.shop.have[n];
+            return '<label class="item'+(on?' on':'')+'"><input type="checkbox" data-have="'+esc(n)+'"'+(on?' checked':'')+'><span class="name nowrap">'+esc(n)+'</span>'+(on?'<span class="tag nowrap">家裡有</span>':'')+'<button type="button" class="del" data-act="sdel" data-n="'+esc(n)+'" aria-label="從清單刪除 '+esc(n)+'">×</button></label>';
+          }).join('') + '</div></div>';
+        }).join('') +
+        (ob.prefs.allergy ? '<p class="msg" style="background:var(--card)">你提到想少吃過敏食物，所以清單沒有放加工肉和醃漬品。</p>' : '') +
+        '<div class="grow"></div><button class="btn btn-main" data-act="finish" style="flex:none">開始第一週</button><p class="foot">清單會放在「採買」分頁，之後可以再加食材。</p>';
+    }
+    el.innerHTML = h;
+    if(ob.step === 'body') updateBodyMsg();
+  }
+  function updateBodyMsg(){
+    var c = checkBody(), m = document.getElementById('obMsg'), box = document.getElementById('box-tw');
+    m.className = 'msg ' + (c.ok ? 'ok' : c.quiet ? '' : 'bad'); m.textContent = c.msg;
+    m.style.background = c.quiet ? 'var(--bg)' : '';
+    box.classList.toggle('bad', !!c.bad);
+    var b = document.getElementById('obNext'); b.disabled = !c.ok; b.textContent = c.bad ? '請先調整目標體重' : '下一步';
+  }
+  function obGo(step){ ob.step = step; renderOnboard(); window.scrollTo(0, 0); }
+  function finishOnboard(){
+    var w = num(ob.w), tw = num(ob.tw), weeks = weekOptions().list.filter(function(x){ return x.id === ob.pace; })[0].weeks;
+    refreshWeek();
+    save('bd:plan', { goalType:ob.goal, startWeek:weekKey, weeks:weeks, pace:ob.pace, heightCm:num(ob.h), startWeightKg:w, targetWeightKg:tw,
+      startBodyFatPct:num(ob.f), targetBodyFatPct:num(ob.tf), weeklyChangeKg:r2((tw - w) / weeks),
+      dietPrefs:Object.keys(ob.prefs).filter(function(k){ return ob.prefs[k]; }), dietNote:ob.note.trim() });
+    save('bd:habits:'+weekKey, ob.cards.map(function(c){ return { id:c.id, kind:c.kind, title:c.title, goal:c.goal, icon:c.icon, when:c.when, how:c.how }; }));
+    try{ localStorage.removeItem('bd:habits:'+nextKey); }catch(e){} delete mem['bd:habits:'+nextKey];
+    // 採買：用新的建議，保留之前自己加的食材
+    var old = shopState(), items = ob.shop.items.filter(function(it){ return !ob.shop.gone[it.name]; }), names = {};
+    items.forEach(function(it){ names[it.name] = true; });
+    old.items.forEach(function(it){ if(it.group === '自己加的' && !names[it.name]) items.push(it); });
+    var checked = {}; items.forEach(function(it){ if(ob.shop.have[it.name] || (it.group === '自己加的' && old.checked[it.name])) checked[it.name] = true; });
+    save('bd:shop', { items:items, checked:checked, removed:Object.keys(ob.shop.gone) });
+    save('bd:profile', { onboardedAt:new Date().toISOString(), authProvider:null, skipped:false });
+    ob = null; location.hash = '#home'; route(); toast('設定完成，開始第一週');
+  }
+
+  document.getElementById('ob').addEventListener('click', function(e){
+    var b = e.target.closest('[data-act]'); if(!b || b.disabled) return;
+    var act = b.dataset.act, i = OB_STEPS.indexOf(ob.step);
+    if(act === 'provider'){ toast(b.dataset.p + ' 登入還沒開放，請先不登入開始'); }
+    else if(act === 'skip'){ save('bd:profile', { onboardedAt:new Date().toISOString(), authProvider:null, skipped:true }); ob = null; route(); }
+    else if(act === 'back'){ obGo(OB_STEPS[Math.max(0, i-1)]); }
+    else if(act === 'goal'){ ob.goal = b.dataset.id; renderOnboard(); }
+    else if(act === 'pref'){ ob.prefs[b.dataset.id] = !ob.prefs[b.dataset.id]; renderOnboard(); }
+    else if(act === 'pace'){ ob.pace = b.dataset.id; renderOnboard(); }
+    else if(act === 'cgoal'){ var c = ob.cards[+b.dataset.i]; c.goal = Math.max(1, Math.min(14, c.goal + (+b.dataset.d))); renderOnboard(); }
+    else if(act === 'sdel'){ e.preventDefault(); ob.shop.gone[b.dataset.n] = true; renderOnboard(); }
+    else if(act === 'finish'){ finishOnboard(); }
+    else if(act === 'next'){
+      if(ob.step === 'body' && !checkBody().ok) return;
+      var nx = OB_STEPS[i+1];
+      // 目標、飲食習慣或體重有變，就重新產生習慣卡和採買建議
+      var sig = [ob.goal, Object.keys(ob.prefs).filter(function(k){ return ob.prefs[k]; }).sort().join(',')].join('|');
+      if(nx === 'cards' && (!ob.cards || ob.cardsFor !== sig)){ ob.cards = genCards(); ob.cardsFor = sig; ob.shop = null; }
+      if(nx === 'shop' && !ob.shop) ob.shop = genShop();
+      obGo(nx);
+    }
+  });
+  document.getElementById('ob').addEventListener('input', function(e){
+    var k = e.target.dataset.f; if(!k) return;
+    ob[k] = e.target.value; if(ob.step === 'body') updateBodyMsg();
+  });
+  document.getElementById('ob').addEventListener('change', function(e){
+    var n = e.target.dataset.have; if(n == null) return;
+    ob.shop.have[n] = e.target.checked; renderOnboard();
+  });
+
   // ---------- 路由 ----------
   var VIEWS = { home:renderHome, next:renderNext, plan:renderPlan, history:renderHistory, shop:renderShop, notes:renderNotes };
   function route(){
+    var tabs = document.querySelector('.tabs'), onb = !load('bd:profile', null);
+    document.getElementById('v-onboard').hidden = !onb; tabs.hidden = onb;
+    if(onb){
+      Object.keys(VIEWS).forEach(function(x){ document.getElementById('v-'+x).hidden = true; });
+      if(!ob) ob = newDraft(); renderOnboard(); window.scrollTo(0, 0); return;
+    }
     var v = (location.hash || '#home').slice(1); if(!VIEWS[v]) v = 'home';
     Object.keys(VIEWS).forEach(function(x){ document.getElementById('v-'+x).hidden = x !== v; });
     var tab = v === 'next' ? 'home' : v;
     document.querySelectorAll('.tab').forEach(function(t){ if(t.dataset.tab === tab) t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current'); });
     VIEWS[v](); window.scrollTo(0, 0);
   }
+  document.getElementById('resetPlan').addEventListener('click', function(){
+    if(!window.confirm('重新設定會產生新的計畫和本週習慣卡。已經蓋的章和紀錄會保留。要繼續嗎？')) return;
+    try{ localStorage.removeItem('bd:profile'); }catch(e){} delete mem['bd:profile'];
+    ob = null; route();
+  });
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', function(){ if(!document.hidden){ var k = weekKey; refreshWeek(); if(k !== weekKey) route(); } });
 

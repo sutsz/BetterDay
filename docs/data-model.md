@@ -1,0 +1,203 @@
+# BetterDay 資料模型
+
+後端資料欄位的定義。可執行的資料庫結構在 [db/schema.sql](../db/schema.sql)（PostgreSQL）。
+
+目前網站還沒有後端。前端把同樣欄位的資料存在瀏覽器的 localStorage，對照表在本文件最後。接上後端時，照這份結構同步即可。
+
+## 總覽
+
+```
+users ─┬─ auth_identities      登入方式（Apple / Google / LINE / Email）
+       ├─ body_measurements    身高、體重、體脂的歷次紀錄
+       ├─ plans ─── diet_preferences   目標計畫與想改善的飲食習慣
+       ├─ habits ─── week_habits ─── stamps   習慣、每週目標、每一次蓋章
+       ├─ weekly_weights       每週平均晨重
+       ├─ shopping_items       採買清單
+       └─ symptom_notes        食物與症狀紀錄
+```
+
+時間規則：一週從台北時間週一開始。所有「週」都用該週週一的日期（`week_start`）表示。
+
+## users 使用者
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| id | uuid | 主鍵 |
+| display_name | text | 顯示名稱，選填 |
+| timezone | text | 預設 `Asia/Taipei` |
+| onboarded_at | timestamptz | 完成 onboarding 的時間。null 表示還沒完成，要導去 onboarding |
+| created_at / updated_at | timestamptz | |
+
+## auth_identities 登入方式
+
+一個使用者可以綁多種登入方式。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| user_id | uuid | 對應 users |
+| provider | enum | `apple` / `google` / `line` / `email` |
+| provider_user_id | text | 第三方給的使用者 id。Email 登入時放 email |
+| email | text | 選填 |
+
+`(provider, provider_user_id)` 不可重複。
+
+## body_measurements 身體數據
+
+Onboarding 填的是第一筆，之後每次更新再加一列。
+
+| 欄位 | 型別 | 必填 | 說明 |
+|---|---|---|---|
+| measured_on | date | 是 | 量測日期 |
+| height_cm | numeric(4,1) | 否 | 身高，100–230 |
+| weight_kg | numeric(4,1) | 是 | 體重，25–250 |
+| body_fat_pct | numeric(3,1) | 否 | 體脂，3–60 |
+
+## plans 目標計畫
+
+一次 onboarding 產生一個計畫。同一位使用者同時只有一個 `active` 的計畫。
+
+| 欄位 | 型別 | 必填 | 說明 |
+|---|---|---|---|
+| goal_type | enum | 是 | `gain` 增重 / `lose` 減重減脂 / `muscle` 增肌 / `keep` 維持健康 |
+| status | enum | 是 | `active` / `completed` / `abandoned` |
+| start_week | date | 是 | 計畫第 1 週的週一 |
+| weeks | smallint | 是 | 總週數，4–52 |
+| pace | enum | 是 | `steady` 穩穩來 / `fast` 快一點 |
+| height_cm | numeric | 是 | 建立計畫時的身高 |
+| start_weight_kg | numeric | 是 | 起始體重 |
+| target_weight_kg | numeric | 是 | 目標體重 |
+| start_body_fat_pct | numeric | 否 | 起始體脂 |
+| target_body_fat_pct | numeric | 否 | 目標體脂 |
+| weekly_change_kg | numeric(4,2) | 是 | 每週變化量，增重為正、減重為負 |
+
+### 驗證規則
+
+這些門檻是示意數字，上線前需要營養師確認。
+
+- **目標體重要在健康範圍**：目標 BMI 介於 18.5 和 27 之間，否則擋下不能進下一步。BMI = 體重 ÷ 身高（公尺）的平方。資料庫也有同樣的檢查。
+- **週數由系統算出兩個選項**，使用者二選一：
+  - 增重：每週 0.25 kg（穩穩來）和每週 0.5 kg（快一點）。
+  - 減重：每週體重的 0.5%（穩穩來）和 1%（快一點）。
+  - 週數 = 體重差距 ÷ 速度，無條件進位，最少 4 週，兩個選項至少差 2 週。
+  - 差距小於 0.3 kg（增肌、維持）時，固定給 8 週和 12 週。
+- 第 N 週的目標體重 = 起始體重 + 每週變化量 × N。
+
+## diet_preferences 想改善的飲食習慣
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| plan_id | uuid | 對應哪個計畫 |
+| code | text | 預設選項的代碼，見下表。自由輸入時為 null |
+| free_text | text | 「其他想改善的」自由輸入 |
+
+| 代碼 | 意思 |
+|---|---|
+| fiber | 多吃膳食纖維 |
+| allergy | 少吃過敏食物 |
+| protein | 多吃蛋白質 |
+| water | 多喝水 |
+| sugar | 少喝含糖飲料 |
+| processed | 少吃加工食品 |
+| regular | 三餐定時 |
+
+## habits 習慣
+
+習慣的定義。Onboarding 依主要目標產生三張，之後使用者可以自己加。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| plan_id | uuid | 由哪個計畫產生。使用者自己加的為 null |
+| kind | enum | `diet` 飲食 / `strength` 無氧 / `cardio` 有氧 / `weigh` 量體重 / `custom` 自訂 |
+| title | text | 名稱，最多 16 字 |
+| icon | text | 地瓜章代碼：`bowl` `lift` `run` `weigh` `water` `sleep` `stretch` `heart` `plan` `shield` `star` |
+| when_text | text | 什麼時候打卡 |
+| how_text | text | 做法說明 |
+| archived_at | timestamptz | 封存時間 |
+
+### 各目標產生的三張卡
+
+| 目標 | 飲食 | 無氧 | 有氧 |
+|---|---|---|---|
+| 增重 | 多吃一份加餐，每週 7 次 | 上半身重訓，2 次 | 輕鬆快走 20 分鐘，2 次 |
+| 減重減脂 | 每餐先吃菜和蛋白質，7 次 | 全身重訓，2 次 | 快走或慢跑 30 分鐘，3 次 |
+| 增肌 | 每餐吃夠蛋白質，7 次 | 重訓，3 次 | 輕鬆有氧 20 分鐘，1 次 |
+| 維持健康 | 三餐定時定量，7 次 | 全身重訓，2 次 | 快走 30 分鐘，3 次 |
+
+## week_habits 每週習慣
+
+每一週追蹤哪些習慣、目標幾次。一週開始後就固定，之後調整下週的習慣不會改到過去的紀錄。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| habit_id | uuid | 對應 habits |
+| week_start | date | 該週週一 |
+| weekly_goal | smallint | 每週目標次數，1–14 |
+| sort_order | smallint | 顯示順序 |
+
+「規劃下週習慣」就是新增或修改下一週的 week_habits。
+
+## stamps 蓋章
+
+每蓋一次章就是一列。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| week_habit_id | uuid | 蓋在哪一週的哪個習慣 |
+| stamped_at | timestamptz | 蓋章時間 |
+| undone_at | timestamptz | 撤回時間。有值表示這個章不算 |
+
+- 某習慣某週的章數 = `undone_at` 為 null 的列數。
+- 章數 ≥ `weekly_goal` 就是達成。達成後可以繼續蓋，多的算加碼。
+- 撤回：每次蓋章後只能撤回一次，由 App 控制。
+
+## weekly_weights 每週平均晨重
+
+選填。一週一列，用來和目標線對照。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| week_start | date | 該週週一 |
+| avg_weight_kg | numeric(4,1) | 該週平均晨重 |
+
+## shopping_items 採買清單
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| name | text | 食材名稱，同一位使用者不可重複 |
+| group_name | text | 顯示分組，例如「每天加餐」 |
+| source | enum | `habit` 來自習慣卡 / `diet_pref` 來自飲食習慣 / `custom` 自己加的 |
+| source_ref | text | 來源說明，例如「多吃一份加餐」 |
+| in_stock | boolean | 打勾表示家裡有 |
+| deleted_at | timestamptz | 使用者刪掉的時間。保留紀錄，重新產生建議時不會又出現 |
+
+Onboarding 完成後，依三張習慣卡和飲食習慣產生建議清單。採買狀態跨週保留。
+
+## symptom_notes 食物與症狀紀錄
+
+一週一列的自由文字。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| week_start | date | 該週週一 |
+| body | text | 內容 |
+| updated_at | timestamptz | 最後更新時間 |
+
+## 前端 localStorage 對照
+
+接上後端前，前端用這些 key 存資料。
+
+| localStorage key | 內容 | 對應資料表 |
+|---|---|---|
+| `bd:profile` | `{ onboardedAt, authProvider, skipped }` | users、auth_identities |
+| `bd:plan` | `{ goalType, startWeek, weeks, pace, heightCm, startWeightKg, targetWeightKg, startBodyFatPct, targetBodyFatPct, weeklyChangeKg, dietPrefs[], dietNote }` | plans、body_measurements、diet_preferences |
+| `bd:habits:<week_start>` | `[{ id, kind, title, goal, icon, when, how }]` | habits、week_habits |
+| `bd:week:<week_start>` | `{ counts: { habitId: n }, undo: { habitId: bool } }` | stamps（前端只存次數，不存每一次的時間） |
+| `bd:wt:<week_start>` | 數字 | weekly_weights |
+| `bd:shop` | `{ items: [{ name, group, source, sourceRef }], checked: { name: true }, removed: [name] }` | shopping_items |
+| `bd:note:<week_start>` | 字串 | symptom_notes |
+
+### 接後端時要注意
+
+- 前端的蓋章只存次數。搬到後端時，每一次要補成一列 stamps，時間只能用搬移當下的時間。
+- 第三方登入（Apple、Google、LINE）需要後端和各平台的開發者帳號，前端目前只有「先不登入」可以用。
+- 沒登入時資料只在這台裝置。登入後要決定怎麼合併本機資料和雲端資料。
