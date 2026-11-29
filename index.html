@@ -100,6 +100,11 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
 .dots i{width:9px;height:9px;border-radius:50%}
 .foot{margin:4px 0 0;text-align:center;font-size:11.5px;line-height:1.6;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;transition:.25s;pointer-events:none;z-index:9;white-space:nowrap}
+.sheet-wrap{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(74,47,29,.45)}
+.sheet-wrap[hidden]{display:none}
+.sheet{width:100%;max-width:480px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:24px 20px calc(24px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--bg)}
+.acct{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;background:var(--card);box-shadow:var(--shadow)}
+.acct .av{width:44px;height:44px;flex:none;border-radius:50%;background:var(--butter);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brown-ink)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .tabs[hidden]{display:none}
 .ob{display:flex;flex-direction:column;gap:18px;min-height:calc(100dvh - 120px)}
@@ -229,6 +234,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   <div id="weekList" style="display:flex;flex-direction:column;gap:8px"></div>
   <p class="foot" id="planFoot"></p>
   <button class="link" id="resetPlan" style="align-self:center">重新設定目標</button>
+  <div class="card" id="account"></div>
 </section>
 
 <!-- ===== 過去紀錄 ===== -->
@@ -299,6 +305,17 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     <a class="tab" href="#notes" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>紀錄</a>
   </div>
 </nav>
+<div class="sheet-wrap" id="auth" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <span class="done-tag nowrap" style="align-self:flex-start">測試用的假登入</span>
+    <h2 id="authTitle" style="font-size:22px"></h2>
+    <p class="sub" id="authSub" style="font-size:14px"></p>
+    <div id="authBody"></div>
+    <p class="msg bad" id="authErr" role="alert" hidden></p>
+    <button class="btn btn-main" id="authGo" style="flex:none"></button>
+    <button class="btn btn-ghost" id="authCancel" style="flex:none">取消</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -308,6 +325,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   function load(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : (k in mem ? mem[k] : d); }catch(e){ return k in mem ? mem[k] : d; } }
   function save(k, v){ mem[k] = v; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
   function keysWith(prefix){ var a = []; try{ for(var i=0;i<localStorage.length;i++){ var k = localStorage.key(i); if(k.indexOf(prefix)===0) a.push(k.slice(prefix.length)); } }catch(e){} Object.keys(mem).forEach(function(k){ if(k.indexOf(prefix)===0 && a.indexOf(k.slice(prefix.length))<0) a.push(k.slice(prefix.length)); }); return a.sort(); }
+  function drop(k){ delete mem[k]; try{ localStorage.removeItem(k); }catch(e){} }
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
   // ---------- 台北時間的週一 ----------
@@ -491,6 +509,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     document.getElementById('planFoot').innerHTML = PLAN.legacy
       ? '這是最早設定的 8 週計畫。按下面的「重新設定目標」，可以依身高體重重新算週數和習慣卡。'
       : '目標體重和週數是在設定時依健康速度算出來的。';
+    renderAccount();
     document.getElementById('planRange').textContent = md(planMonday(1)) + ' – ' + md(addDays(planMonday(PLAN.weeks), 6));
     document.getElementById('planWeekBadge').textContent = cur < 1 ? '尚未開始' : cur > PLAN.weeks ? '已完成' : '第 ' + cur + ' / ' + PLAN.weeks + ' 週';
     var latest = null;
@@ -649,7 +668,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   function newDraft(){
     var p = load('bd:plan', null) || {};
     var prefs = {}; (p.dietPrefs || []).forEach(function(c){ prefs[c] = true; });
-    return { step:'login', goal:p.goalType || 'gain', h:p.heightCm || '', w:'', f:'', tw:'', tf:'', prefs:prefs, note:p.dietNote || '', pace:'steady', cards:null, shop:null, cardsFor:'' };
+    return { step:'login', goal:p.goalType || 'gain', h:p.heightCm || '', w:'', f:'', tw:'', tf:'', prefs:prefs, note:p.dietNote || '', pace:'steady', cards:null, shop:null, cardsFor:'', user:null };
   }
   function num(v){ var n = parseFloat(v); return isNaN(n) ? null : n; }
   function prefLabel(code){ var f = PREFS.filter(function(x){ return x[0] === code; })[0]; return f ? f[1] : code; }
@@ -740,13 +759,13 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
         '<div><h1 style="font-size:34px;font-weight:800">BetterDay</h1><p class="r" style="margin:8px 0 0;font-size:17px;line-height:1.6;color:var(--muted)">每天集一顆地瓜<br>慢慢走到你的目標體重</p></div></div>' +
         '<div class="grow"></div>' +
         '<div style="display:flex;flex-direction:column;gap:12px">' +
-        '<button class="btn" data-act="provider" data-p="Apple" style="background:var(--ink);color:#fff">使用 Apple 帳號繼續</button>' +
-        '<button class="btn" data-act="provider" data-p="Google" style="background:var(--card);box-shadow:var(--shadow)">使用 Google 帳號繼續</button>' +
-        '<button class="btn" data-act="provider" data-p="LINE" style="background:var(--card);box-shadow:var(--shadow)">使用 LINE 帳號繼續</button>' +
-        '<button class="btn btn-ghost" data-act="provider" data-p="Email">使用 Email 註冊或登入</button>' +
+        '<button class="btn" data-act="provider" data-p="apple" style="background:var(--ink);color:#fff">使用 Apple 帳號繼續</button>' +
+        '<button class="btn" data-act="provider" data-p="google" style="background:var(--card);box-shadow:var(--shadow)">使用 Google 帳號繼續</button>' +
+        '<button class="btn" data-act="provider" data-p="line" style="background:var(--card);box-shadow:var(--shadow)">使用 LINE 帳號繼續</button>' +
+        '<button class="btn btn-ghost" data-act="provider" data-p="email">使用 Email 註冊或登入</button>' +
         '<button class="btn btn-main" data-act="next" style="flex:none;margin-top:6px">先不登入，直接開始</button></div>' +
         (hasData ? '<button class="link" data-act="skip" style="align-self:center">我已經在用了，略過設定</button>' : '') +
-        '<p class="foot">帳號登入還沒開放，目前資料只存在這台裝置。</p>';
+        '<p class="foot">現在是測試用的假登入，不會連到真的帳號，資料只存在這台裝置。</p>';
     } else if(ob.step === 'goal'){
       h = obTop(1) + obHead('你最想達成什麼？', '選一個主要目標，之後的習慣卡會跟著它安排。') +
         '<div style="display:flex;flex-direction:column;gap:12px">' + GOALS.map(function(g){
@@ -831,16 +850,17 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     old.items.forEach(function(it){ if(it.group === '自己加的' && !names[it.name]) items.push(it); });
     var checked = {}; items.forEach(function(it){ if(ob.shop.have[it.name] || (it.group === '自己加的' && old.checked[it.name])) checked[it.name] = true; });
     save('bd:shop', { items:items, checked:checked, removed:Object.keys(ob.shop.gone) });
-    save('bd:profile', { onboardedAt:new Date().toISOString(), authProvider:null, skipped:false });
+    save('bd:profile', { onboardedAt:new Date().toISOString(), authProvider:ob.user ? ob.user.provider : null, user:ob.user || null, skipped:false });
+    if(ob.user) Auth.push(ob.user);
     ob = null; location.hash = '#home'; route(); toast('設定完成，開始第一週');
   }
 
   document.getElementById('ob').addEventListener('click', function(e){
     var b = e.target.closest('[data-act]'); if(!b || b.disabled) return;
     var act = b.dataset.act, i = OB_STEPS.indexOf(ob.step);
-    if(act === 'provider'){ toast(b.dataset.p + ' 登入還沒開放，請先不登入開始'); }
+    if(act === 'provider'){ openAuth(b.dataset.p, 'onboard'); }
     else if(act === 'skip'){ save('bd:profile', { onboardedAt:new Date().toISOString(), authProvider:null, skipped:true }); ob = null; route(); }
-    else if(act === 'back'){ obGo(OB_STEPS[Math.max(0, i-1)]); }
+    else if(act === 'back'){ obGo(OB_STEPS[Math.max(ob.user ? 1 : 0, i-1)]); }
     else if(act === 'goal'){ ob.goal = b.dataset.id; renderOnboard(); }
     else if(act === 'pref'){ ob.prefs[b.dataset.id] = !ob.prefs[b.dataset.id]; renderOnboard(); }
     else if(act === 'pace'){ ob.pace = b.dataset.id; renderOnboard(); }
@@ -866,6 +886,77 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     ob.shop.have[n] = e.target.checked; renderOnboard();
   });
 
+  // ---------- 假登入（測試用）----------
+  // 還沒有後端。「雲端」先用這台裝置上的 bd:cloud:<userId> 假裝，
+  // 接上真的後端時只要換掉 Auth 裡的 signIn / push / pull。
+  var PROVIDERS = { apple:'Apple', google:'Google', line:'LINE', email:'Email' };
+  function dataKeys(){ return keysWith('bd:').map(function(k){ return 'bd:' + k; }).filter(function(k){ return k.indexOf('bd:cloud:') !== 0; }); }
+  var Auth = {
+    user: function(){ var p = load('bd:profile', null); return (p && p.user) || null; },
+    signIn: function(provider, email){
+      return new Promise(function(done){ setTimeout(function(){
+        var em = provider === 'email' ? email.trim().toLowerCase() : 'test.' + provider + '@betterday.test';
+        done({ id:'test-' + provider + (provider === 'email' ? ':' + em : ''), provider:provider, name:provider === 'email' ? em.split('@')[0] : '測試用戶', email:em });
+      }, 700); });
+    },
+    hasCloud: function(u){ return !!load('bd:cloud:' + u.id, null); },
+    push: function(u){ var snap = {}; dataKeys().forEach(function(k){ snap[k] = load(k, null); }); save('bd:cloud:' + u.id, snap); },
+    pull: function(u){ var snap = load('bd:cloud:' + u.id, null); if(!snap) return false; dataKeys().forEach(drop); Object.keys(snap).forEach(function(k){ save(k, snap[k]); }); return true; }
+  };
+  function syncUp(){ var u = Auth.user(); if(u) Auth.push(u); }
+
+  var authCtx = null;
+  function openAuth(provider, from){
+    var name = PROVIDERS[provider]; authCtx = { provider:provider, from:from, busy:false };
+    document.getElementById('authTitle').textContent = provider === 'email' ? '用 Email 註冊或登入' : '用 ' + name + ' 帳號登入';
+    document.getElementById('authSub').textContent = '這是測試用的假登入，不會連到' + (provider === 'email' ? '信箱，也不會寄信' : ' ' + name) + '。同一個測試帳號登出再登入，資料會回來。';
+    document.getElementById('authBody').innerHTML = provider === 'email'
+      ? '<label for="authEmail" style="display:block;font-size:14px;font-weight:700;margin-bottom:8px">Email</label><input id="authEmail" class="text-in" style="width:100%;box-sizing:border-box" type="email" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="you@example.com">'
+      : '<div class="acct"><span class="av">測</span><div style="min-width:0"><b style="display:block">測試用戶</b><span class="sub">test.' + provider + '@betterday.test</span></div></div>';
+    document.getElementById('authErr').hidden = true;
+    var go = document.getElementById('authGo'); go.disabled = false; go.textContent = provider === 'email' ? '繼續' : '以測試用戶登入';
+    document.getElementById('auth').hidden = false;
+    (document.getElementById('authEmail') || go).focus();
+  }
+  function closeAuth(){ if(authCtx && authCtx.busy) return; document.getElementById('auth').hidden = true; authCtx = null; }
+  function afterSignIn(u, from){
+    var name = PROVIDERS[u.provider];
+    if(Auth.hasCloud(u)){
+      var local = keysWith('bd:week:').length > 0;
+      if(local && !window.confirm('這個帳號已經有資料。要用帳號裡的資料取代這台裝置上的嗎？\n按「取消」會保留這台裝置的資料，不登入。')) return;
+      Auth.pull(u); ob = null; refreshWeek(); location.hash = '#home'; route(); toast('歡迎回來，資料已經帶回來了'); return;
+    }
+    if(from === 'onboard'){ ob.user = u; obGo('goal'); toast('已用 ' + name + ' 登入'); return; }
+    var p = load('bd:profile', null) || {}; p.authProvider = u.provider; p.user = u; save('bd:profile', p);
+    Auth.push(u); route(); toast('已用 ' + name + ' 登入');
+  }
+  document.getElementById('authCancel').addEventListener('click', closeAuth);
+  document.getElementById('auth').addEventListener('click', function(e){ if(e.target === this) closeAuth(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && authCtx) closeAuth(); });
+  document.getElementById('authGo').addEventListener('click', function(){
+    if(!authCtx || authCtx.busy) return;
+    var ctx = authCtx, input = document.getElementById('authEmail'), email = input ? input.value : '', err = document.getElementById('authErr');
+    if(ctx.provider === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){ err.textContent = '請輸入完整的 Email，例如 you@example.com'; err.hidden = false; input.focus(); return; }
+    err.hidden = true; ctx.busy = true; this.disabled = true; this.textContent = '登入中…';
+    Auth.signIn(ctx.provider, email).then(function(u){ ctx.busy = false; closeAuth(); afterSignIn(u, ctx.from); });
+  });
+
+  function renderAccount(){
+    var u = Auth.user(), el = document.getElementById('account');
+    el.innerHTML = u
+      ? '<h2 style="font-size:16px">帳號</h2><div class="acct" style="box-shadow:none;background:var(--bg)"><span class="av">' + esc(u.name.slice(0, 1)) + '</span><div style="min-width:0;flex:1"><b style="display:block">' + esc(u.name) + '</b><span class="sub" style="overflow-wrap:anywhere">' + PROVIDERS[u.provider] + ' · ' + esc(u.email) + '</span></div></div>' +
+        '<p class="sub">測試用的假登入。資料還沒有真的上傳，只存在這台裝置。</p><button class="btn btn-ghost" data-acct="out" style="flex:none">登出</button>'
+      : '<h2 style="font-size:16px">帳號</h2><p class="sub">還沒登入，資料只存在這台裝置。現在是測試用的假登入。</p><div class="chips" style="gap:10px">' +
+        Object.keys(PROVIDERS).map(function(k){ return '<button type="button" class="pref" data-acct="in" data-p="' + k + '">' + PROVIDERS[k] + '</button>'; }).join('') + '</div>';
+  }
+  document.getElementById('account').addEventListener('click', function(e){
+    var b = e.target.closest('[data-acct]'); if(!b) return;
+    if(b.dataset.acct === 'in'){ openAuth(b.dataset.p, 'account'); return; }
+    if(!window.confirm('登出後，這台裝置上的資料會先收起來。用同一個帳號再登入就會回來。要登出嗎？')) return;
+    var u = Auth.user(); Auth.push(u); dataKeys().forEach(drop);
+    ob = null; refreshWeek(); location.hash = '#home'; route(); toast('已登出');
+  });
+
   // ---------- 路由 ----------
   var VIEWS = { home:renderHome, next:renderNext, plan:renderPlan, history:renderHistory, shop:renderShop, notes:renderNotes };
   function route(){
@@ -883,11 +974,12 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   }
   document.getElementById('resetPlan').addEventListener('click', function(){
     if(!window.confirm('重新設定會產生新的計畫和本週習慣卡。已經蓋的章和紀錄會保留。要繼續嗎？')) return;
-    try{ localStorage.removeItem('bd:profile'); }catch(e){} delete mem['bd:profile'];
-    ob = null; route();
+    var u = Auth.user(); drop('bd:profile');
+    ob = newDraft(); if(u){ ob.user = u; ob.step = 'goal'; } route();
   });
   window.addEventListener('hashchange', route);
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden){ var k = weekKey; refreshWeek(); if(k !== weekKey) route(); } });
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) syncUp(); else { var k = weekKey; refreshWeek(); if(k !== weekKey) route(); } });
+  window.addEventListener('pagehide', syncUp);
 
   var tt;
   function toast(msg){ var el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(function(){ el.classList.remove('show'); }, 1800); }

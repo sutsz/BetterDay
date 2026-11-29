@@ -188,7 +188,8 @@ Onboarding 完成後，依三張習慣卡和飲食習慣產生建議清單。採
 
 | localStorage key | 內容 | 對應資料表 |
 |---|---|---|
-| `bd:profile` | `{ onboardedAt, authProvider, skipped }` | users、auth_identities |
+| `bd:profile` | `{ onboardedAt, authProvider, user: { id, provider, name, email }, skipped }` | users、auth_identities |
+| `bd:cloud:<userId>` | 測試用假登入的「雲端」備份：該帳號所有 `bd:*` 資料的快照 | 接上後端後移除 |
 | `bd:plan` | `{ goalType, startWeek, weeks, pace, heightCm, startWeightKg, targetWeightKg, startBodyFatPct, targetBodyFatPct, weeklyChangeKg, dietPrefs[], dietNote }` | plans、body_measurements、diet_preferences |
 | `bd:habits:<week_start>` | `[{ id, kind, title, goal, icon, when, how }]` | habits、week_habits |
 | `bd:week:<week_start>` | `{ counts: { habitId: n }, undo: { habitId: bool } }` | stamps（前端只存次數，不存每一次的時間） |
@@ -199,5 +200,6 @@ Onboarding 完成後，依三張習慣卡和飲食習慣產生建議清單。採
 ### 接後端時要注意
 
 - 前端的蓋章只存次數。搬到後端時，每一次要補成一列 stamps，時間只能用搬移當下的時間。
-- 第三方登入（Apple、Google、LINE）需要後端和各平台的開發者帳號，前端目前只有「先不登入」可以用。
+- 登入目前是測試用的假登入：不連第三方，每種登入方式固定一個測試帳號，登出時把資料存到 `bd:cloud:<userId>`，再登入時還原。接上後端時，換掉 `index.html` 裡 `Auth` 的 `signIn`、`push`、`pull` 三個函式。
+- 真的第三方登入（Apple、Google、LINE）需要後端和各平台的開發者帳號。
 - 沒登入時資料只在這台裝置。登入後要決定怎麼合併本機資料和雲端資料。
