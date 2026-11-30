@@ -1,0 +1,9 @@
+{
+  "appId": "com.assetflow.diguacard",
+  "appName": "地瓜卡",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#FBF4E8"
+  }
+}
