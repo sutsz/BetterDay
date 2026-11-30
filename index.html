@@ -108,7 +108,10 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
 #planDaily[hidden]{display:none!important}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .tabs[hidden]{display:none}
-.ob{display:flex;flex-direction:column;gap:18px;min-height:calc(100dvh - 120px)}
+.ob{display:flex;flex-direction:column;gap:18px;min-height:calc(100dvh - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.app.onb{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+/* 狀態列底下墊一條底色，內容捲動時不會跑到時鐘和瀏海後面 */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:8}
 .ob-top{display:flex;align-items:center;gap:12px}
 .ob-bar{flex:1;height:8px;border-radius:999px;background:#F1E3CF;overflow:hidden}
 .ob-bar i{display:block;height:100%;border-radius:999px;background:var(--brown)}
@@ -1052,6 +1055,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   function route(){
     var tabs = document.querySelector('.tabs'), onb = !load('bd:profile', null);
     document.getElementById('v-onboard').hidden = !onb; tabs.hidden = onb;
+    document.querySelector('.app').classList.toggle('onb', onb);
     if(onb){
       Object.keys(VIEWS).forEach(function(x){ document.getElementById('v-'+x).hidden = true; });
       if(!ob) ob = newDraft(); renderOnboard(); window.scrollTo(0, 0); return;
