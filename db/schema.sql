@@ -1,4 +1,4 @@
--- BetterDay 後端資料結構（PostgreSQL）
+-- 地瓜卡（Habit Stamp Card，原名 BetterDay）後端資料結構（PostgreSQL）
 -- 說明文件：docs/data-model.md
 -- 前端目前把同樣欄位的資料存在瀏覽器 localStorage，接上後端時照這份結構同步。
 

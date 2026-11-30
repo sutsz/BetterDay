@@ -1,4 +1,6 @@
-# BetterDay 資料模型
+# 地瓜卡 資料模型
+
+App 名稱：地瓜卡 – Habit Stamp Card（原名 BetterDay，程式裡的儲存欄位仍以 `bd:` 開頭）。
 
 後端資料欄位的定義。可執行的資料庫結構在 [db/schema.sql](../db/schema.sql)（PostgreSQL）。
 
