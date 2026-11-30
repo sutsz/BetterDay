@@ -9,7 +9,7 @@ create type auth_provider as enum ('apple', 'google', 'line', 'email');
 create type goal_type     as enum ('gain', 'lose', 'muscle', 'keep');
 create type plan_pace     as enum ('steady', 'fast');
 create type plan_status   as enum ('active', 'completed', 'abandoned');
-create type habit_kind    as enum ('diet', 'strength', 'cardio', 'weigh', 'custom');
+create type habit_kind    as enum ('diet', 'strength', 'cardio', 'sleep', 'weigh', 'custom');
 create type item_source   as enum ('habit', 'diet_pref', 'custom');
 
 -- ---------- 使用者與登入 ----------
@@ -62,6 +62,13 @@ create table plans (
   start_body_fat_pct  numeric(3,1),            -- 選填
   target_body_fat_pct numeric(3,1),            -- 選填
   weekly_change_kg    numeric(4,2) not null,   -- (目標 - 起始) / 週數，增重為正、減重為負
+  -- 減重計畫的建議數字（其他目標為 null）
+  daily_deficit_kcal  smallint,                -- 每天的熱量赤字 = 每週減的公斤 × 7700 ÷ 7
+  protein_min_g       smallint,                -- 每天蛋白質下限
+  protein_max_g       smallint,                -- 每天蛋白質上限
+  water_ml            smallint,                -- 每天喝水量
+  bed_time            time,                    -- 使用者設定的上床時間
+  wake_time           time,                    -- 使用者設定的起床時間
   created_at          timestamptz  not null default now(),
   -- 目標體重必須在健康範圍：BMI 18.5–27（門檻待營養師確認）
   constraint target_bmi_healthy check (

@@ -69,6 +69,10 @@ Onboarding 填的是第一筆，之後每次更新再加一列。
 | start_body_fat_pct | numeric | 否 | 起始體脂 |
 | target_body_fat_pct | numeric | 否 | 目標體脂 |
 | weekly_change_kg | numeric(4,2) | 是 | 每週變化量，增重為正、減重為負 |
+| daily_deficit_kcal | smallint | 否 | 減重計畫：每天的熱量赤字 |
+| protein_min_g / protein_max_g | smallint | 否 | 減重計畫：每天蛋白質的建議範圍 |
+| water_ml | smallint | 否 | 減重計畫：每天喝水量 |
+| bed_time / wake_time | time | 否 | 減重計畫：使用者設定的上床和起床時間 |
 
 ### 驗證規則
 
@@ -77,10 +81,20 @@ Onboarding 填的是第一筆，之後每次更新再加一列。
 - **目標體重要在健康範圍**：目標 BMI 介於 18.5 和 27 之間，否則擋下不能進下一步。BMI = 體重 ÷ 身高（公尺）的平方。資料庫也有同樣的檢查。
 - **週數由系統算出兩個選項**，使用者二選一：
   - 增重：每週 0.25 kg（穩穩來）和每週 0.5 kg（快一點）。
-  - 減重：每週體重的 0.5%（穩穩來）和 1%（快一點）。
+  - 減重：每週體重的 0.5%（穩穩來，最多 0.5 kg）和 1%（快一點，最多 1 kg）。
   - 週數 = 體重差距 ÷ 速度，無條件進位，最少 4 週，兩個選項至少差 2 週。
   - 差距小於 0.3 kg（增肌、維持）時，固定給 8 週和 12 週。
 - 第 N 週的目標體重 = 起始體重 + 每週變化量 × N。
+
+### 減重建議的算法
+
+選「減重、減脂」時，onboarding 在選完週數後多一頁建議（熱量赤字、多吃什麼、少吃什麼、作息），完成後可以在「計畫」分頁再看。數字是一般營養衛教原則的估算，上線前需要營養師確認。
+
+- 每天的熱量赤字 = 每週要減的公斤 × 7700 kcal ÷ 7，四捨五入到 10。
+- 蛋白質 = 每公斤體重 1.2–1.6 g。體重超過 BMI 24 時，用 BMI 24 的體重來算。
+- 水 = 每公斤體重 30 ml，限制在 1500–3000 ml。
+- 睡眠：上床到起床少於 7 小時會提醒，但不擋。
+- 頁面固定顯示「先問醫師或營養師的情況」：BMI 30 以上、慢性病、服藥中、懷孕或哺乳、未滿 18 歲。
 
 ## diet_preferences 想改善的飲食習慣
 
@@ -107,7 +121,7 @@ Onboarding 填的是第一筆，之後每次更新再加一列。
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | plan_id | uuid | 由哪個計畫產生。使用者自己加的為 null |
-| kind | enum | `diet` 飲食 / `strength` 無氧 / `cardio` 有氧 / `weigh` 量體重 / `custom` 自訂 |
+| kind | enum | `diet` 飲食 / `strength` 無氧 / `cardio` 有氧 / `sleep` 作息 / `weigh` 量體重 / `custom` 自訂 |
 | title | text | 名稱，最多 16 字 |
 | icon | text | 地瓜章代碼：`bowl` `lift` `run` `weigh` `water` `sleep` `stretch` `heart` `plan` `shield` `star` |
 | when_text | text | 什麼時候打卡 |
@@ -119,9 +133,11 @@ Onboarding 填的是第一筆，之後每次更新再加一列。
 | 目標 | 飲食 | 無氧 | 有氧 |
 |---|---|---|---|
 | 增重 | 多吃一份加餐，每週 7 次 | 上半身重訓，2 次 | 輕鬆快走 20 分鐘，2 次 |
-| 減重減脂 | 每餐先吃菜和蛋白質，7 次 | 全身重訓，2 次 | 快走或慢跑 30 分鐘，3 次 |
+| 減重減脂 | 澱粉減半、菜加倍，7 次 | 全身重訓，2 次 | 快走或慢跑 30 分鐘，3 次 |
 | 增肌 | 每餐吃夠蛋白質，7 次 | 重訓，3 次 | 輕鬆有氧 20 分鐘，1 次 |
 | 維持健康 | 三餐定時定量，7 次 | 全身重訓，2 次 | 快走 30 分鐘，3 次 |
+
+減重另外有兩張可以加選的卡：「不吃零食和含糖飲料」（飲食，每週 5 次）和「準時睡覺和起床」（作息，每週 5 次）。
 
 ## week_habits 每週習慣
 
@@ -190,7 +206,7 @@ Onboarding 完成後，依三張習慣卡和飲食習慣產生建議清單。採
 |---|---|---|
 | `bd:profile` | `{ onboardedAt, authProvider, user: { id, provider, name, email }, skipped }` | users、auth_identities |
 | `bd:cloud:<userId>` | 測試用假登入的「雲端」備份：該帳號所有 `bd:*` 資料的快照 | 接上後端後移除 |
-| `bd:plan` | `{ goalType, startWeek, weeks, pace, heightCm, startWeightKg, targetWeightKg, startBodyFatPct, targetBodyFatPct, weeklyChangeKg, dietPrefs[], dietNote }` | plans、body_measurements、diet_preferences |
+| `bd:plan` | `{ goalType, startWeek, weeks, pace, heightCm, startWeightKg, targetWeightKg, startBodyFatPct, targetBodyFatPct, weeklyChangeKg, dietPrefs[], dietNote, dailyDeficitKcal, proteinMinG, proteinMaxG, waterMl, bedTime, wakeTime }` | plans、body_measurements、diet_preferences |
 | `bd:habits:<week_start>` | `[{ id, kind, title, goal, icon, when, how }]` | habits、week_habits |
 | `bd:week:<week_start>` | `{ counts: { habitId: n }, undo: { habitId: bool } }` | stamps（前端只存次數，不存每一次的時間） |
 | `bd:wt:<week_start>` | 數字 | weekly_weights |
