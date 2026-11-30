@@ -10,7 +10,7 @@ create type goal_type     as enum ('gain', 'lose', 'muscle', 'keep');
 create type plan_pace     as enum ('steady', 'fast');
 create type plan_status   as enum ('active', 'completed', 'abandoned');
 create type habit_kind    as enum ('diet', 'strength', 'cardio', 'sleep', 'weigh', 'custom');
-create type item_source   as enum ('habit', 'diet_pref', 'custom');
+create type item_source   as enum ('goal', 'habit', 'diet_pref', 'custom');
 
 -- ---------- 使用者與登入 ----------
 create table users (
@@ -141,8 +141,8 @@ create table shopping_items (
   user_id     uuid        not null references users(id) on delete cascade,
   name        text        not null,
   group_name  text        not null,            -- 顯示分組，例如「每天加餐」
-  source      item_source not null,            -- 建議來自習慣卡、飲食習慣，或使用者自己加的
-  source_ref  text,                            -- 來源說明，例如「多吃一份加餐」
+  source      item_source not null,            -- 建議來自主要目標、飲食習慣，或使用者自己加的（habit 保留給舊資料）
+  source_ref  text,                            -- 來源說明，例如「增重目標」
   in_stock    boolean     not null default false,   -- 打勾 = 家裡有
   deleted_at  timestamptz,                     -- 使用者刪掉的建議，保留紀錄以免重新產生時又出現
   created_at  timestamptz not null default now(),

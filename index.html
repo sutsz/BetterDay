@@ -800,17 +800,20 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     return cards;
   }
 
-  // 依習慣卡和飲食習慣產生採買建議
+  // 依主要目標和飲食習慣產生採買建議（不跟習慣卡綁定）
   function genShop(){
-    var diet = ob.cards[0], strength = ob.cards[1];
-    var byGoal = { gain:['每天加餐', ['地瓜','雞蛋','白米','橄欖油']], lose:['澱粉減半、菜加倍', ['青花菜','深綠色葉菜','雞胸肉','雞蛋','豆腐','糙米','地瓜']], muscle:['每餐的蛋白質', ['雞蛋','新鮮去骨雞腿','白米','地瓜']], keep:['三餐基本', ['白米','雞蛋','青菜','蘋果']] };
-    var g = byGoal[ob.goal] || byGoal.keep, items = [], seen = {};
-    function add(name, group, source, ref){ if(seen[name]) return; seen[name] = true; items.push({ name:name, group:group, source:source, sourceRef:ref }); }
-    if(diet.on) g[1].forEach(function(n){ add(n, g[0], 'habit', diet.title); });
+    var byGoal = {
+      gain:[['主食和加餐', ['地瓜','白米','燕麥','香蕉']], ['蛋白質', ['雞蛋','新鮮去骨雞腿','豆腐']], ['好的油脂', ['橄欖油','無調味堅果']]],
+      lose:[['蔬菜', ['青花菜','深綠色葉菜','小番茄']], ['蛋白質', ['雞胸肉','雞蛋','豆腐']], ['全穀雜糧', ['糙米','地瓜','燕麥']], ['想吃零食時的替代', ['無糖優格','無調味堅果','無糖茶']]],
+      muscle:[['蛋白質', ['雞蛋','新鮮去骨雞腿','雞胸肉','豆腐','無糖豆漿']], ['主食', ['白米','地瓜','燕麥']], ['蔬果', ['青花菜','香蕉']]],
+      keep:[['主食', ['白米','地瓜']], ['蛋白質', ['雞蛋','豆腐','新鮮去骨雞腿']], ['蔬果', ['深綠色葉菜','青花菜','蘋果']]]
+    };
+    var items = [], seen = {}, ref = (GOAL_NAME[ob.goal] || '維持') + '目標';
+    function add(name, group, source, r){ if(seen[name]) return; seen[name] = true; items.push({ name:name, group:group, source:source, sourceRef:r }); }
+    (byGoal[ob.goal] || byGoal.keep).forEach(function(g){ g[1].forEach(function(n){ add(n, g[0], 'goal', ref); }); });
     if(ob.prefs.fiber) ['藜麥','紅蘿蔔','蘋果','藍莓'].forEach(function(n){ add(n, '膳食纖維', 'diet_pref', '多吃膳食纖維'); });
-    if(ob.prefs.protein) ['雞蛋','新鮮去骨雞腿','豆腐'].forEach(function(n){ add(n, '蛋白質', 'diet_pref', '多吃蛋白質'); });
-    if(strength.on) ['新鮮去骨雞腿'].forEach(function(n){ add(n, '重訓後的蛋白質', 'habit', strength.title); });
-    ob.cards.forEach(function(c){ if(c.id === 'nosnack' && c.on) ['無糖優格','無調味堅果','小番茄','無糖茶'].forEach(function(n){ add(n, '想吃零食時的替代', 'habit', c.title); }); });
+    if(ob.prefs.protein) ['無糖豆漿','毛豆','雞里肌'].forEach(function(n){ add(n, '多一點蛋白質', 'diet_pref', '多吃蛋白質'); });
+    if(ob.prefs.sugar) ['無糖茶','氣泡水'].forEach(function(n){ add(n, '取代含糖飲料', 'diet_pref', '少喝含糖飲料'); });
     return { items:items, have:{}, gone:{} };
   }
 
@@ -898,7 +901,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     } else if(ob.step === 'shop'){
       var groups = [], by = {}, toBuy = 0;
       ob.shop.items.forEach(function(it){ if(ob.shop.gone[it.name]) return; if(!by[it.group]){ by[it.group] = { name:it.group, ref:it.sourceRef, items:[] }; groups.push(by[it.group]); } by[it.group].items.push(it.name); if(!ob.shop.have[it.name]) toBuy++; });
-      h = obTop(0) + obHead('幫你準備了採買清單', '依你的習慣卡挑的。家裡已經有的打勾，不需要的刪掉。') +
+      h = obTop(0) + obHead('幫你準備了採買清單', '依你的' + GOAL_NAME[ob.goal] + '目標和飲食習慣挑的。家裡已經有的打勾，不需要的刪掉。') +
         '<div class="hero" style="padding:12px 18px;justify-content:space-between"><span class="nowrap" style="font-size:14px">還要買</span><span class="nowrap" style="font-size:22px;font-weight:800;color:var(--brown-ink)">'+toBuy+' 項</span></div>' +
         groups.map(function(g){
           return '<div style="display:flex;flex-direction:column;gap:8px"><div class="group-h"><h2 class="nowrap">'+esc(g.name)+'</h2><span class="sub nowrap">來自：'+esc(g.ref)+'</span></div><div class="items">' + g.items.map(function(n){
@@ -949,7 +952,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     else if(act === 'goal'){ ob.goal = b.dataset.id; renderOnboard(); }
     else if(act === 'pref'){ ob.prefs[b.dataset.id] = !ob.prefs[b.dataset.id]; renderOnboard(); }
     else if(act === 'pace'){ ob.pace = b.dataset.id; renderOnboard(); }
-    else if(act === 'xtoggle'){ var x = ob.cards[+b.dataset.i]; if(x.on && ob.cards.filter(function(c){ return c.on; }).length === 1) return; x.on = !x.on; ob.shop = null; renderOnboard(); }
+    else if(act === 'xtoggle'){ var x = ob.cards[+b.dataset.i]; if(x.on && ob.cards.filter(function(c){ return c.on; }).length === 1) return; x.on = !x.on; renderOnboard(); }
     else if(act === 'cgoal'){ var c = ob.cards[+b.dataset.i]; c.goal = Math.max(1, Math.min(14, c.goal + (+b.dataset.d))); renderOnboard(); }
     else if(act === 'sdel'){ e.preventDefault(); ob.shop.gone[b.dataset.n] = true; renderOnboard(); }
     else if(act === 'finish'){ finishOnboard(); }

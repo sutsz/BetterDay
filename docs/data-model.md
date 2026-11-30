@@ -181,12 +181,12 @@ Onboarding 填的是第一筆，之後每次更新再加一列。
 |---|---|---|
 | name | text | 食材名稱，同一位使用者不可重複 |
 | group_name | text | 顯示分組，例如「每天加餐」 |
-| source | enum | `habit` 來自習慣卡 / `diet_pref` 來自飲食習慣 / `custom` 自己加的 |
-| source_ref | text | 來源說明，例如「多吃一份加餐」 |
+| source | enum | `goal` 來自主要目標 / `diet_pref` 來自飲食習慣 / `custom` 自己加的（`habit` 只保留給舊資料） |
+| source_ref | text | 來源說明，例如「增重目標」 |
 | in_stock | boolean | 打勾表示家裡有 |
 | deleted_at | timestamptz | 使用者刪掉的時間。保留紀錄，重新產生建議時不會又出現 |
 
-Onboarding 完成後，依三張習慣卡和飲食習慣產生建議清單。採買狀態跨週保留。
+Onboarding 完成後，依主要目標和飲食習慣產生建議清單，不跟習慣卡綁定：移除某張習慣卡不會影響採買建議。採買狀態跨週保留。
 
 ## symptom_notes 食物與症狀紀錄
 
