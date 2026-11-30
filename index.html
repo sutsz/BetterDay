@@ -105,7 +105,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
 .sheet{width:100%;max-width:480px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:24px 20px calc(24px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--bg)}
 .acct{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;background:var(--card);box-shadow:var(--shadow)}
 .acct .av{width:44px;height:44px;flex:none;border-radius:50%;background:var(--butter);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brown-ink)}
-#planGuide summary{list-style:none}#planGuide summary::-webkit-details-marker{display:none}#planGuide[open] summary .sub{visibility:hidden}
+#planDaily[hidden]{display:none!important}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .tabs[hidden]{display:none}
 .ob{display:flex;flex-direction:column;gap:18px;min-height:calc(100dvh - 120px)}
@@ -219,8 +219,11 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     <div style="height:12px;border-radius:999px;background:rgba(255,255,255,.7);overflow:hidden"><div id="planBar" style="height:100%;width:0;border-radius:999px;background:var(--brown)"></div></div>
     <span style="font-size:12.5px;color:var(--brown-ink)" id="planPace"></span>
   </div>
-  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px" id="planStats"></div>
-  <details id="planGuide" hidden><summary class="card r" style="flex-direction:row;justify-content:space-between;align-items:center;cursor:pointer;font-size:16px;min-height:28px">減重的飲食和作息建議<span class="sub">展開</span></summary><div id="planGuideBody" style="display:flex;flex-direction:column;gap:16px;margin-top:16px"></div></details>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap"><label for="wtInput" class="r" style="font-size:18px">這週的平均晨重</label><span class="pill" id="wtTarget"></span></div>
+    <div class="row"><input id="wtInput" class="text-in" style="height:58px;font-size:24px;font-weight:700;background:var(--bg);box-shadow:none" type="number" inputmode="decimal" step="0.1" min="25" max="250" placeholder="例如 49.4"><span style="font-size:18px;font-weight:700">kg</span></div>
+    <p class="sub" id="wtHint"></p>
+  </div>
   <div class="card">
     <div class="row" style="justify-content:space-between;flex-wrap:wrap">
       <h2 style="font-size:16px">體重走勢</h2>
@@ -228,11 +231,8 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     </div>
     <div id="chart"></div>
   </div>
-  <div class="card">
-    <label for="wtInput" style="font-size:15px;font-weight:700">本週平均晨重 <span class="sub" style="display:inline;font-weight:400">（選填）</span></label>
-    <p class="sub">量了幾次就把這週的平均填進來，用來對照目標線。</p>
-    <div class="row"><input id="wtInput" class="text-in" type="number" inputmode="decimal" step="0.1" min="25" max="250" placeholder="這週的平均"><span style="font-weight:700">kg</span></div>
-  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px" id="planStats"></div>
+  <div id="planDaily" hidden style="display:flex;flex-direction:column;gap:8px"><h2 style="font-size:16px">每天的目標</h2><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px" id="planDailyGrid"></div><p class="sub">怎麼吃、怎麼做，在「本週」每張習慣卡的「查看做法」裡。</p></div>
   <div id="weekList" style="display:flex;flex-direction:column;gap:8px"></div>
   <p class="foot" id="planFoot"></p>
   <button class="link" id="resetPlan" style="align-self:center">重新設定目標</button>
@@ -512,9 +512,15 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
       ? '這是最早設定的 8 週計畫。按下面的「重新設定目標」，可以依身高體重重新算週數和習慣卡。'
       : '目標體重和週數是在設定時依健康速度算出來的。';
     renderAccount();
-    var sp = load('bd:plan', null), pg = document.getElementById('planGuide');
-    pg.hidden = !(sp && sp.goalType === 'lose' && sp.proteinMinG);
-    if(!pg.hidden) document.getElementById('planGuideBody').innerHTML = loseGuide(sp, false);
+    var sp = load('bd:plan', null), pd = document.getElementById('planDaily');
+    pd.hidden = !(sp && sp.goalType === 'lose' && sp.proteinMinG);
+    if(!pd.hidden) document.getElementById('planDailyGrid').innerHTML = [
+      ['熱量赤字', sp.dailyDeficitKcal ? sp.dailyDeficitKcal + ' kcal' : '不用'], ['蛋白質', sp.proteinMinG + '–' + sp.proteinMaxG + ' g'], ['水', sp.waterMl + ' ml']
+    ].map(function(x){ return '<div class="card" style="padding:14px;gap:4px"><span class="sub">'+x[0]+'</span><b class="r nowrap" style="font-size:17px;font-weight:400">'+x[1]+'</b></div>'; }).join('');
+    var inPlan = cur >= 1 && cur <= PLAN.weeks, wNow = load('bd:wt:'+weekKey, null), wtT = document.getElementById('wtTarget');
+    wtT.hidden = !inPlan; if(inPlan) wtT.textContent = '本週目標 ' + targetAt(cur) + ' kg';
+    document.getElementById('wtHint').textContent = !wNow ? '這週量了幾次，就填平均。走勢和進度都靠這個數字。'
+      : inPlan ? (Math.abs(r1(wNow - targetAt(cur))) < 0.05 ? '已記錄，剛好在本週目標上。' : '已記錄，和本週目標差 ' + signed(r1(wNow - targetAt(cur))) + ' kg。') : '已記錄。';
     document.getElementById('planRange').textContent = md(planMonday(1)) + ' – ' + md(addDays(planMonday(PLAN.weeks), 6));
     document.getElementById('planWeekBadge').textContent = cur < 1 ? '尚未開始' : cur > PLAN.weeks ? '已完成' : '第 ' + cur + ' / ' + PLAN.weeks + ' 週';
     var latest = null;
@@ -746,6 +752,20 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
       '<p class="msg" style="background:var(--card)"><b>先問醫師或營養師的情況</b><br>BMI 30 以上、有糖尿病或其他慢性病、正在服藥、懷孕或哺乳、未滿 18 歲。這裡的數字是一般原則估算的，不能取代個人化的醫療建議。</p>';
   }
 
+  // 減重的指引放進各張習慣卡的「查看做法」
+  function loseHow(c, d){
+    if(c.id === 'diet') return c.how + '\n\n' +
+      (d.dailyDeficitKcal ? '每天少吃約 ' + d.dailyDeficitKcal + ' kcal，大約是 ' + r1(d.dailyDeficitKcal / 280) + ' 碗白飯。不用每餐計算，飯少半碗、不喝含糖飲料就很接近了。不要為了更快而吃得更少，吃太少會掉肌肉，也容易復胖。'
+                          : '你的目標體重和現在差不多，不用刻意少吃，重點放在吃對食物。') +
+      '\n\n多吃這些\n・蔬菜：每餐至少和飯一樣多\n・豆魚蛋肉：每餐一個手掌大，一天約 ' + d.proteinMinG + '–' + d.proteinMaxG + ' g 蛋白質\n・全穀雜糧：用糙米、地瓜、燕麥取代白飯白麵\n・水果：每餐一個拳頭大，吃整顆的，不打成果汁\n・水：一天約 ' + d.waterMl + ' ml' +
+      '\n\n少吃這些\n・含糖飲料：手搖飲、汽水、果汁\n・零食和甜點：餅乾、蛋糕、麵包\n・精製澱粉：白飯、白麵、白吐司減半，不用完全不吃\n・油炸和加工肉：炸物、香腸、培根、火鍋料\n・酒';
+    if(c.id === 'nosnack') return c.how + '\n\n最先減掉的\n・手搖飲、汽水、果汁\n・餅乾、蛋糕、麵包、洋芋片\n\n可以換成\n・無糖茶、氣泡水\n・無糖優格、水果、一小把無調味堅果';
+    if(c.id === 'sleep'){ var hrs = sleepHours(d.bedTime, d.wakeTime); return c.how + '\n\n' + (hrs ? '這樣一晚可以睡 ' + hrs + ' 小時。' : '') + '一般建議睡 7 到 9 小時。每天固定時間睡和起，比假日補眠有用。\n\n・下午 2 點後不喝咖啡和茶\n・睡前 3 小時吃完最後一餐\n・起床後曬一下太陽，晚上比較好睡'; }
+    if(c.id === 'strength') return c.how + '\n\n減重時體重掉的不只是脂肪。做重訓加上吃夠蛋白質，掉的才會以脂肪為主。';
+    if(c.id === 'cardio') return c.how + '\n\n有氧多消耗的熱量，會算進每天的熱量赤字裡。不要因為運動了就多吃回來。';
+    return c.how;
+  }
+
   // 依主要目標產生三張習慣卡
   function genCards(){
     var picked = PREFS.filter(function(x){ return ob.prefs[x[0]]; }).map(function(x){ return x[1]; });
@@ -856,7 +876,7 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
     } else if(ob.step === 'advice'){
       h = obTop(5) + obHead('營養師通常會這樣建議', '減重靠的是長期吃得比消耗的少一點，加上睡好和運動。這些是依你的數字算的。') +
         loseGuide(loseNumbers(), true) +
-        '<button class="btn btn-main" data-act="next" style="flex:none">幫我安排習慣</button>';
+        '<p class="foot">這些之後都看得到：在每張習慣卡的「查看做法」裡。</p><button class="btn btn-main" data-act="next" style="flex:none">幫我安排習慣</button>';
     } else if(ob.step === 'cards'){
       var KIND = { diet:'飲食調整', strength:'無氧', cardio:'有氧', sleep:'作息' }, wk = weekOptions().list.filter(function(x){ return x.id === ob.pace; })[0].weeks;
       var nOn = ob.cards.filter(function(c){ return !c.opt || c.on; }).length, base = [], more = [];
@@ -900,11 +920,12 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
   function obGo(step){ ob.step = step; renderOnboard(); window.scrollTo(0, 0); }
   function finishOnboard(){
     var w = num(ob.w), tw = num(ob.tw), weeks = weekOptions().list.filter(function(x){ return x.id === ob.pace; })[0].weeks;
+    var ln = ob.goal === 'lose' ? loseNumbers() : null;
     refreshWeek();
     save('bd:plan', Object.assign({ goalType:ob.goal, startWeek:weekKey, weeks:weeks, pace:ob.pace, heightCm:num(ob.h), startWeightKg:w, targetWeightKg:tw,
       startBodyFatPct:num(ob.f), targetBodyFatPct:num(ob.tf), weeklyChangeKg:r2((tw - w) / weeks),
-      dietPrefs:Object.keys(ob.prefs).filter(function(k){ return ob.prefs[k]; }), dietNote:ob.note.trim() }, ob.goal === 'lose' ? loseNumbers() : {}));
-    save('bd:habits:'+weekKey, ob.cards.filter(function(c){ return !c.opt || c.on; }).map(function(c){ return { id:c.id, kind:c.kind, title:c.title, goal:c.goal, icon:c.icon, when:c.when, how:c.how }; }));
+      dietPrefs:Object.keys(ob.prefs).filter(function(k){ return ob.prefs[k]; }), dietNote:ob.note.trim() }, ln || {}));
+    save('bd:habits:'+weekKey, ob.cards.filter(function(c){ return !c.opt || c.on; }).map(function(c){ return { id:c.id, kind:c.kind, title:c.title, goal:c.goal, icon:c.icon, when:c.when, how:ln ? loseHow(c, ln) : c.how }; }));
     try{ localStorage.removeItem('bd:habits:'+nextKey); }catch(e){} delete mem['bd:habits:'+nextKey];
     // 採買：用新的建議，保留之前自己加的食材
     var old = shopState(), items = ob.shop.items.filter(function(it){ return !ob.shop.gone[it.name]; }), names = {};
