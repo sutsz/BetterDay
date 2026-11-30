@@ -239,6 +239,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   <div id="weekList" style="display:flex;flex-direction:column;gap:8px"></div>
   <p class="foot" id="planFoot"></p>
   <button class="link" id="resetPlan" style="align-self:center">重新設定目標</button>
+  <div class="card" id="remind" hidden></div>
   <div class="card" id="account"></div>
 </section>
 
@@ -514,7 +515,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     document.getElementById('planFoot').innerHTML = PLAN.legacy
       ? '這是最早設定的 8 週計畫。按下面的「重新設定目標」，可以依身高體重重新算週數和習慣卡。'
       : '目標體重和週數是在設定時依健康速度算出來的。';
-    renderAccount();
+    renderAccount(); Remind.render();
     var sp = load('bd:plan', null), pd = document.getElementById('planDaily');
     pd.hidden = !(sp && sp.goalType === 'lose' && sp.proteinMinG);
     if(!pd.hidden) document.getElementById('planDailyGrid').innerHTML = [
@@ -522,6 +523,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     ].map(function(x){ return '<div class="card" style="padding:14px;gap:4px"><span class="sub">'+x[0]+'</span><b class="r nowrap" style="font-size:17px;font-weight:400">'+x[1]+'</b></div>'; }).join('');
     var inPlan = cur >= 1 && cur <= PLAN.weeks, wNow = load('bd:wt:'+weekKey, null), wtT = document.getElementById('wtTarget');
     wtT.hidden = !inPlan; if(inPlan) wtT.textContent = '本週目標 ' + targetAt(cur) + ' kg';
+    document.getElementById('wtHint').style.color = ''; document.getElementById('wtInput').removeAttribute('aria-invalid');
     document.getElementById('wtHint').textContent = !wNow ? '這週量了幾次，就填平均。走勢和進度都靠這個數字。'
       : inPlan ? (Math.abs(r1(wNow - targetAt(cur))) < 0.05 ? '已記錄，剛好在本週目標上。' : '已記錄，和本週目標差 ' + signed(r1(wNow - targetAt(cur))) + ' kg。') : '已記錄。';
     document.getElementById('planRange').textContent = md(planMonday(1)) + ' – ' + md(addDays(planMonday(PLAN.weeks), 6));
@@ -564,9 +566,18 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     document.getElementById('weekList').innerHTML = html;
   }
   document.getElementById('wtInput').addEventListener('change', function(e){
-    var v = parseFloat(e.target.value);
-    if(isNaN(v)){ try{ localStorage.removeItem('bd:wt:'+weekKey); }catch(_){} delete mem['bd:wt:'+weekKey]; }
-    else save('bd:wt:'+weekKey, Math.round(v*10)/10);
+    var v = parseFloat(e.target.value), hint = document.getElementById('wtHint');
+    e.target.removeAttribute('aria-invalid'); hint.style.color = '';
+    if(isNaN(v)){ drop('bd:wt:'+weekKey); renderPlan(); return; }
+    v = Math.round(v*10)/10;
+    // 和上一次記錄（沒有就用起始體重）比：差超過 10% 或 5 kg（取大的）就擋下，多半是打錯
+    var ref = PLAN.from, cur = planWeekOf(weekKey);
+    for(var i = 1; i < cur && i <= PLAN.weeks; i++){ var w = load('bd:wt:'+iso(planMonday(i)), null); if(w) ref = w; }
+    var room = Math.max(5, r1(ref * 0.1)), msg = '';
+    if(v < 25 || v > 250) msg = '體重要在 25 到 250 kg 之間，請再確認一次。';
+    else if(Math.abs(v - ref) > room) msg = '和上次的 ' + ref + ' kg 差了 ' + r1(Math.abs(v - ref)) + ' kg，沒有記下來。請確認有沒有打錯；如果體重真的變這麼多，請用下面的「重新設定目標」。';
+    if(msg){ e.target.setAttribute('aria-invalid', 'true'); hint.textContent = msg; hint.style.color = '#7A2A1C'; return; }
+    save('bd:wt:'+weekKey, v);
     renderPlan(); toast('已記下本週平均');
   });
 
@@ -944,6 +955,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     save('bd:profile', { onboardedAt:new Date().toISOString(), authProvider:ob.user ? ob.user.provider : null, user:ob.user || null, skipped:false });
     if(ob.user) Auth.push(ob.user);
     ob = null; location.hash = '#home'; route(); toast('設定完成，開始第一週');
+    if(Remind.state() === null) Remind.enable();
   }
 
   document.getElementById('ob').addEventListener('click', function(e){
@@ -1050,6 +1062,47 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     ob = null; refreshWeek(); location.hash = '#home'; route(); toast('已登出');
   });
 
+  // ---------- 每日提醒（只有包成 App 才有） ----------
+  // 規則：當天還沒打開 App，晚上 8 點提醒一次。
+  // 做法：每次打開 App，把排好的提醒全部取消，改從明天起排 7 天。今天開過，今天那則就不會響；連續 7 天沒開就不再提醒。
+  var Remind = (function(){
+    var cap = window.Capacitor, native = !!(cap && cap.nativePromise && cap.isNativePlatform && cap.isNativePlatform());
+    var KEY = 'device:remind', HOUR = 20, DAYS = 7, BASE = 2000;   // 設定跟著裝置，不跟著帳號
+    function call(m, o){ return cap.nativePromise('LocalNotifications', m, o || {}); }
+    function state(){ return load(KEY, null); }
+    function ids(){ var a = []; for(var i = 1; i <= DAYS; i++) a.push({ id:BASE + i }); return a; }
+    function clear(){ return call('cancel', { notifications:ids() }).catch(function(){}); }
+    function plan(){
+      var now = new Date(), list = [];
+      for(var i = 1; i <= DAYS; i++) list.push({ id:BASE + i, title:'今天的地瓜章還沒蓋', body:'花一分鐘記一下今天做到的習慣，在健康的路上有你有瓜。',
+        schedule:{ at:new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, HOUR, 0, 0) } });
+      return clear().then(function(){ return call('schedule', { notifications:list }); });
+    }
+    function sync(){
+      if(!native || state() !== 'on') return;
+      call('checkPermissions').then(function(r){ if(r.display === 'granted') return plan(); save(KEY, 'off'); return clear().then(render); }).catch(function(){});
+    }
+    function enable(){
+      if(!native) return;
+      call('requestPermissions').then(function(r){
+        if(r.display === 'granted'){ save(KEY, 'on'); return plan().then(function(){ render(); }); }
+        save(KEY, 'off'); render(); toast('請到手機的「設定」開啟地瓜卡的通知');
+      }).catch(function(){ toast('提醒沒有開成功，請再試一次'); });
+    }
+    function disable(){ save(KEY, 'off'); clear().then(render); }
+    function render(){
+      var el = document.getElementById('remind'); el.hidden = !native; if(!native) return;
+      var on = state() === 'on';
+      el.innerHTML = '<div style="display:flex;align-items:center;gap:12px"><div style="min-width:0;flex:1"><h2 style="font-size:16px">每日提醒</h2><p class="sub">當天還沒打開地瓜卡，晚上 8 點提醒你一次。</p></div>' +
+        '<button type="button" class="btn ' + (on ? 'btn-main' : 'btn-ghost') + '" data-remind aria-pressed="' + on + '" style="flex:none;height:44px;padding:0 16px;font-size:15px;gap:4px;box-shadow:none">' + (on ? CHECK + '已開啟' : '開啟') + '</button></div>';
+    }
+    document.getElementById('remind').addEventListener('click', function(e){
+      if(!e.target.closest('[data-remind]')) return;
+      if(state() === 'on') disable(); else enable();
+    });
+    return { state:state, sync:sync, enable:enable, render:render };
+  })();
+
   // ---------- 路由 ----------
   var VIEWS = { home:renderHome, next:renderNext, plan:renderPlan, history:renderHistory, shop:renderShop, notes:renderNotes };
   function route(){
@@ -1072,13 +1125,13 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     ob = newDraft(); if(u){ ob.user = u; ob.step = 'goal'; } route();
   });
   window.addEventListener('hashchange', route);
-  document.addEventListener('visibilitychange', function(){ if(document.hidden) syncUp(); else { var k = weekKey; refreshWeek(); if(k !== weekKey) route(); } });
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) syncUp(); else { var k = weekKey; refreshWeek(); if(k !== weekKey) route(); Remind.sync(); } });
   window.addEventListener('pagehide', syncUp);
 
   var tt;
   function toast(msg){ var el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(function(){ el.classList.remove('show'); }, 1800); }
 
-  route();
+  route(); Remind.sync();
 })();
 </script>
 </body>
