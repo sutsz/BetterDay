@@ -21,7 +21,7 @@
   --shadow:0 6px 18px rgba(90,58,34,.08);
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'LINE Seed JP','Noto Sans TC','PingFang TC',sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'LINE Seed JP','Noto Sans TC','PingFang TC',sans-serif;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 body{background-image:radial-gradient(rgba(166,90,44,.05) 1px,transparent 1px);background-size:14px 14px}
 button,input,textarea,select{font-family:inherit;color:inherit}
 a{color:var(--brown-ink)}
@@ -424,12 +424,12 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     if(b.dataset.stamp){
       var h = hs.filter(function(x){ return x.id === b.dataset.stamp; })[0]; if(!h) return;
       var n = (st.counts[h.id]||0) + 1;
-      st.counts[h.id] = n; st.undo[h.id] = true; save('bd:week:'+weekKey, st);
+      st.counts[h.id] = n; st.undo[h.id] = true; save('bd:week:'+weekKey, st); Remind.stamped(1);
       lastStamped = h.id; renderHome();
       if(n === h.goal) toast(h.title + ' 本週達成！'); else if(n > h.goal) toast('加碼 +' + (n-h.goal) + '，好棒');
     } else if(b.dataset.undo){
       var id = b.dataset.undo; if(!st.undo[id] || !(st.counts[id] > 0)) return;
-      st.counts[id]--; st.undo[id] = false; save('bd:week:'+weekKey, st); renderHome();
+      st.counts[id]--; st.undo[id] = false; save('bd:week:'+weekKey, st); Remind.stamped(-1); renderHome();
     } else if(b.dataset.how){
       openHow[b.dataset.how] = !openHow[b.dataset.how]; renderHome();
     }
@@ -1063,19 +1063,24 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   });
 
   // ---------- 每日提醒（只有包成 App 才有） ----------
-  // 規則：當天還沒打開 App，晚上 8 點提醒一次。
-  // 做法：每次打開 App，把排好的提醒全部取消，改從明天起排 7 天。今天開過，今天那則就不會響；連續 7 天沒開就不再提醒。
+  // 規則：當天還沒蓋任何章，晚上 8 點提醒一次。
+  // 做法：每次打開 App、蓋章或撤回，把排好的提醒全部取消再重排 7 天。今天蓋過章（或已過 8 點）就從明天排起，否則從今天排起；連續 7 天沒開就不再提醒。
   var Remind = (function(){
     var cap = window.Capacitor, native = !!(cap && cap.nativePromise && cap.isNativePlatform && cap.isNativePlatform());
-    var KEY = 'device:remind', HOUR = 20, DAYS = 7, BASE = 2000;   // 設定跟著裝置，不跟著帳號
+    var KEY = 'device:remind', DAYKEY = 'device:stampDay', HOUR = 20, DAYS = 7, BASE = 2000;   // 設定跟著裝置，不跟著帳號
     function call(m, o){ return cap.nativePromise('LocalNotifications', m, o || {}); }
     function state(){ return load(KEY, null); }
     function ids(){ var a = []; for(var i = 1; i <= DAYS; i++) a.push({ id:BASE + i }); return a; }
     function clear(){ return call('cancel', { notifications:ids() }).catch(function(){}); }
+    function dayKey(){ var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+    function stampedToday(){ var s = load(DAYKEY, null); return !!(s && s.day === dayKey() && s.n > 0); }
+    // 蓋章 +1、撤回 -1：只記今天蓋了幾個，用來決定今晚要不要提醒
+    function stamped(d){ var s = load(DAYKEY, null), k = dayKey(); if(!s || s.day !== k) s = { day:k, n:0 }; s.n = Math.max(0, s.n + d); save(DAYKEY, s); sync(); }
     function plan(){
-      var now = new Date(), list = [];
-      for(var i = 1; i <= DAYS; i++) list.push({ id:BASE + i, title:'今天的地瓜章還沒蓋', body:'花一分鐘記一下今天做到的習慣，在健康的路上有你有瓜。',
+      var now = new Date(), list = [], first = (stampedToday() || now.getHours() >= HOUR) ? 1 : 0;
+      for(var i = first; i < first + DAYS; i++) list.push({ id:0, title:'今天的地瓜章還沒蓋', body:'花一分鐘記一下今天做到的習慣，在健康的路上有你有瓜。',
         schedule:{ at:new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, HOUR, 0, 0) } });
+      list.forEach(function(n, j){ n.id = BASE + j + 1; });
       return clear().then(function(){ return call('schedule', { notifications:list }); });
     }
     function sync(){
@@ -1093,14 +1098,14 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     function render(){
       var el = document.getElementById('remind'); el.hidden = !native; if(!native) return;
       var on = state() === 'on';
-      el.innerHTML = '<div style="display:flex;align-items:center;gap:12px"><div style="min-width:0;flex:1"><h2 style="font-size:16px">每日提醒</h2><p class="sub">當天還沒打開地瓜卡，晚上 8 點提醒你一次。</p></div>' +
+      el.innerHTML = '<div style="display:flex;align-items:center;gap:12px"><div style="min-width:0;flex:1"><h2 style="font-size:16px">每日提醒</h2><p class="sub">當天還沒蓋章，晚上 8 點提醒你一次。</p></div>' +
         '<button type="button" class="btn ' + (on ? 'btn-main' : 'btn-ghost') + '" data-remind aria-pressed="' + on + '" style="flex:none;height:44px;padding:0 16px;font-size:15px;gap:4px;box-shadow:none">' + (on ? CHECK + '已開啟' : '開啟') + '</button></div>';
     }
     document.getElementById('remind').addEventListener('click', function(e){
       if(!e.target.closest('[data-remind]')) return;
       if(state() === 'on') disable(); else enable();
     });
-    return { state:state, sync:sync, enable:enable, render:render };
+    return { state:state, sync:sync, enable:enable, render:render, stamped:stamped };
   })();
 
   // ---------- 路由 ----------
