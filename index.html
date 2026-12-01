@@ -327,6 +327,12 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 <script>
 (function(){
   // ---------- 儲存 ----------
+  // 真的登入的設定。api 留空時，全部都是測試用的假登入。設定步驟在 docs/sign-in-setup.md。
+  var CONFIG = {
+    api: '',                 // 後端網址，例如 https://digua-card-api.<你的帳號>.workers.dev（結尾不要斜線）
+    googleIosClientId: ''    // Google Cloud 的 iOS OAuth 用戶端 ID（xxxx.apps.googleusercontent.com）
+  };
+  var REAL = !!(CONFIG.api && window.Capacitor && window.Capacitor.nativePromise && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   var mem = {};
   function load(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : (k in mem ? mem[k] : d); }catch(e){ return k in mem ? mem[k] : d; } }
   function save(k, v){ mem[k] = v; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -852,11 +858,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
         '<div style="display:flex;flex-direction:column;gap:12px">' +
         '<button class="btn" data-act="provider" data-p="apple" style="background:var(--ink);color:#fff">使用 Apple 帳號繼續</button>' +
         '<button class="btn" data-act="provider" data-p="google" style="background:var(--card);box-shadow:var(--shadow)">使用 Google 帳號繼續</button>' +
-        '<button class="btn" data-act="provider" data-p="line" style="background:var(--card);box-shadow:var(--shadow)">使用 LINE 帳號繼續</button>' +
-        '<button class="btn btn-ghost" data-act="provider" data-p="email">使用 Email 註冊或登入</button>' +
+        (REAL ? '' : '<button class="btn" data-act="provider" data-p="line" style="background:var(--card);box-shadow:var(--shadow)">使用 LINE 帳號繼續</button>' +
+        '<button class="btn btn-ghost" data-act="provider" data-p="email">使用 Email 註冊或登入</button>') +
         '<button class="btn btn-main" data-act="next" style="flex:none;margin-top:6px">先不登入，直接開始</button></div>' +
         (hasData ? '<button class="link" data-act="skip" style="align-self:center">我已經在用了，略過設定</button>' : '') +
-        '<p class="foot">現在是測試用的假登入，不會連到真的帳號，資料只存在這台裝置。</p>';
+        '<p class="foot">' + (REAL ? '登入後，資料會跟著帳號，換手機也帶得走。' : '現在是測試用的假登入，不會連到真的帳號，資料只存在這台裝置。') + '</p>';
     } else if(ob.step === 'goal'){
       h = obTop(1) + obHead('你最想達成什麼？', '選一個主要目標，之後的習慣卡會跟著它安排。') +
         '<div style="display:flex;flex-direction:column;gap:12px">' + GOALS.map(function(g){
@@ -991,27 +997,65 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     ob.shop.have[n] = e.target.checked; renderOnboard();
   });
 
-  // ---------- 假登入（測試用）----------
-  // 還沒有後端。「雲端」先用這台裝置上的 bd:cloud:<userId> 假裝，
-  // 接上真的後端時只要換掉 Auth 裡的 signIn / push / pull。
+  // ---------- 登入 ----------
+  // 真的登入：包成 App、而且 CONFIG.api 有填時，Apple 和 Google 走真的登入，資料存到後端（server/）。
+  // 假登入（測試用）：其他情況。「雲端」用這台裝置上的 bd:cloud:<userId> 假裝。
   var PROVIDERS = { apple:'Apple', google:'Google', line:'LINE', email:'Email' };
+  var remoteSnap = {};   // 登入時後端回傳的資料，等使用者確認要不要取代本機
+  function realAuth(provider){ return REAL && (provider === 'apple' || (provider === 'google' && !!CONFIG.googleIosClientId)); }
+  function social(m, o){ return window.Capacitor.nativePromise('SocialLogin', m, o); }
+  var socialReady = null;
+  function socialInit(){
+    var o = { apple:{} }; if(CONFIG.googleIosClientId) o.google = { iOSClientId:CONFIG.googleIosClientId };
+    return socialReady || (socialReady = social('initialize', o).catch(function(e){ socialReady = null; throw e; }));
+  }
+  function api(method, path, body, keep){
+    var h = { 'Content-Type':'application/json' }, t = load('device:session', null); if(t) h.Authorization = 'Bearer ' + t;
+    return fetch(CONFIG.api + path, { method:method, headers:h, body:body ? JSON.stringify(body) : undefined, keepalive:!!keep })
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok){ var e = new Error(j.error || 'http_' + r.status); e.status = r.status; throw e; } return j; }); });
+  }
+  function realSignIn(provider){
+    return socialInit().then(function(){
+      return social('login', { provider:provider, options:{ scopes: provider === 'apple' ? ['email', 'name'] : ['email', 'profile'] } });
+    }).then(function(r){
+      var res = (r && r.result) || {}, pf = res.profile || {};
+      if(!res.idToken) throw new Error('no_id_token');
+      var name = pf.name || [pf.familyName, pf.givenName].filter(Boolean).join('');
+      return api('POST', '/auth/' + provider, { idToken:res.idToken, name:name });
+    }).then(function(j){
+      save('device:session', j.token); remoteSnap[j.user.id] = j.data || null;
+      return { id:j.user.id, provider:provider, name:j.user.name || PROVIDERS[provider] + ' 用戶', email:j.user.email || '', real:true };
+    });
+  }
   function dataKeys(){ return keysWith('bd:').map(function(k){ return 'bd:' + k; }).filter(function(k){ return k.indexOf('bd:cloud:') !== 0; }); }
   var Auth = {
     user: function(){ var p = load('bd:profile', null); return (p && p.user) || null; },
     signIn: function(provider, email){
+      if(realAuth(provider)) return realSignIn(provider);
       return new Promise(function(done){ setTimeout(function(){
         var em = provider === 'email' ? email.trim().toLowerCase() : 'test.' + provider + '@betterday.test';
         done({ id:'test-' + provider + (provider === 'email' ? ':' + em : ''), provider:provider, name:provider === 'email' ? em.split('@')[0] : '測試用戶', email:em });
       }, 700); });
     },
-    hasCloud: function(u){ return !!load('bd:cloud:' + u.id, null); },
-    push: function(u){ var snap = {}; dataKeys().forEach(function(k){ snap[k] = load(k, null); }); save('bd:cloud:' + u.id, snap); },
-    pull: function(u){ var snap = load('bd:cloud:' + u.id, null); if(!snap) return false; dataKeys().forEach(drop); Object.keys(snap).forEach(function(k){ save(k, snap[k]); }); return true; }
+    hasCloud: function(u){ return u.real ? !!remoteSnap[u.id] : !!load('bd:cloud:' + u.id, null); },
+    push: function(u){
+      var snap = {}; dataKeys().forEach(function(k){ snap[k] = load(k, null); });
+      if(u.real){ if(load('device:session', null)) api('PUT', '/me/data', { data:snap }, true).catch(function(){}); return; }
+      save('bd:cloud:' + u.id, snap);
+    },
+    pull: function(u){ var snap = u.real ? remoteSnap[u.id] : load('bd:cloud:' + u.id, null); if(!snap) return false; dataKeys().forEach(drop); Object.keys(snap).forEach(function(k){ save(k, snap[k]); }); return true; }
   };
   function syncUp(){ var u = Auth.user(); if(u) Auth.push(u); }
 
   var authCtx = null;
+  var realBusy = false;
   function openAuth(provider, from){
+    if(realAuth(provider)){
+      if(realBusy) return; realBusy = true; toast('登入中…');
+      Auth.signIn(provider).then(function(u){ realBusy = false; afterSignIn(u, from); })
+        .catch(function(e){ realBusy = false; var m = String((e && e.message) || ''); if(!/cancel/i.test(m)) toast(e && e.status ? '登入沒有成功，請稍後再試' : '登入沒有完成，請再試一次'); });
+      return;
+    }
     var name = PROVIDERS[provider]; authCtx = { provider:provider, from:from, busy:false };
     document.getElementById('authTitle').textContent = provider === 'email' ? '用 Email 註冊或登入' : '用 ' + name + ' 帳號登入';
     document.getElementById('authSub').textContent = '這是測試用的假登入，不會連到' + (provider === 'email' ? '信箱，也不會寄信' : ' ' + name) + '。同一個測試帳號登出再登入，資料會回來。';
@@ -1028,7 +1072,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     var name = PROVIDERS[u.provider];
     if(Auth.hasCloud(u)){
       var local = keysWith('bd:week:').length > 0;
-      if(local && !window.confirm('這個帳號已經有資料。要用帳號裡的資料取代這台裝置上的嗎？\n按「取消」會保留這台裝置的資料，不登入。')) return;
+      if(local && !window.confirm('這個帳號已經有資料。要用帳號裡的資料取代這台裝置上的嗎？\n按「取消」會保留這台裝置的資料，不登入。')){ if(u.real) drop('device:session'); return; }
       Auth.pull(u); ob = null; refreshWeek(); location.hash = '#home'; route(); toast('歡迎回來，資料已經帶回來了'); return;
     }
     if(from === 'onboard'){ ob.user = u; obGo('goal'); toast('已用 ' + name + ' 登入'); return; }
@@ -1050,15 +1094,26 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     var u = Auth.user(), el = document.getElementById('account');
     el.innerHTML = u
       ? '<h2 style="font-size:16px">帳號</h2><div class="acct" style="box-shadow:none;background:var(--bg)"><span class="av">' + esc(u.name.slice(0, 1)) + '</span><div style="min-width:0;flex:1"><b style="display:block">' + esc(u.name) + '</b><span class="sub" style="overflow-wrap:anywhere">' + PROVIDERS[u.provider] + ' · ' + esc(u.email) + '</span></div></div>' +
-        '<p class="sub">測試用的假登入。資料還沒有真的上傳，只存在這台裝置。</p><button class="btn btn-ghost" data-acct="out" style="flex:none">登出</button>'
-      : '<h2 style="font-size:16px">帳號</h2><p class="sub">還沒登入，資料只存在這台裝置。現在是測試用的假登入。</p><div class="chips" style="gap:10px">' +
-        Object.keys(PROVIDERS).map(function(k){ return '<button type="button" class="pref" data-acct="in" data-p="' + k + '">' + PROVIDERS[k] + '</button>'; }).join('') + '</div>';
+        (u.real ? '<p class="sub">資料會跟著這個帳號，換手機登入就帶得回來。</p><button class="btn btn-ghost" data-acct="out" style="flex:none">登出</button><button class="link" data-acct="delete" style="align-self:center;color:#7A2A1C">刪除帳號和所有資料</button>'
+          : '<p class="sub">測試用的假登入。資料還沒有真的上傳，只存在這台裝置。</p><button class="btn btn-ghost" data-acct="out" style="flex:none">登出</button>')
+      : '<h2 style="font-size:16px">帳號</h2><p class="sub">還沒登入，資料只存在這台裝置。' + (REAL ? '登入後，換手機也帶得走。' : '現在是測試用的假登入。') + '</p><div class="chips" style="gap:10px">' +
+        Object.keys(PROVIDERS).filter(function(k){ return !REAL || realAuth(k); }).map(function(k){ return '<button type="button" class="pref" data-acct="in" data-p="' + k + '">' + PROVIDERS[k] + '</button>'; }).join('') + '</div>';
   }
   document.getElementById('account').addEventListener('click', function(e){
     var b = e.target.closest('[data-acct]'); if(!b) return;
     if(b.dataset.acct === 'in'){ openAuth(b.dataset.p, 'account'); return; }
+    if(b.dataset.acct === 'delete'){
+      if(!window.confirm('帳號和所有資料（計畫、蓋章、體重、採買、記錄）會永久刪除，沒辦法復原。確定要刪除嗎？')) return;
+      b.disabled = true;
+      api('DELETE', '/me').then(function(){
+        var du = Auth.user(); if(du) social('logout', { provider:du.provider }).catch(function(){});
+        drop('device:session'); dataKeys().forEach(drop); ob = null; refreshWeek(); location.hash = '#home'; route(); toast('帳號已刪除');
+      }).catch(function(){ b.disabled = false; toast('刪除沒有成功，請確認網路後再試一次'); });
+      return;
+    }
     if(!window.confirm('登出後，這台裝置上的資料會先收起來。用同一個帳號再登入就會回來。要登出嗎？')) return;
     var u = Auth.user(); Auth.push(u); dataKeys().forEach(drop);
+    if(u.real){ drop('device:session'); social('logout', { provider:u.provider }).catch(function(){}); }
     ob = null; refreshWeek(); location.hash = '#home'; route(); toast('已登出');
   });
 

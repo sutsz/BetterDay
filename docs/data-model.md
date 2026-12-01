@@ -231,6 +231,7 @@ Onboarding 完成後，依主要目標和飲食習慣產生建議清單，不跟
 ### 接後端時要注意
 
 - 前端的蓋章只存次數。搬到後端時，每一次要補成一列 stamps，時間只能用搬移當下的時間。
-- 登入目前是測試用的假登入：不連第三方，每種登入方式固定一個測試帳號，登出時把資料存到 `bd:cloud:<userId>`，再登入時還原。接上後端時，換掉 `index.html` 裡 `Auth` 的 `signIn`、`push`、`pull` 三個函式。
-- 真的第三方登入（Apple、Google、LINE）需要後端和各平台的開發者帳號。
+- `index.html` 的 `CONFIG.api` 留空時，登入是測試用的假登入：不連第三方，每種登入方式固定一個測試帳號，登出時把資料存到 `bd:cloud:<userId>`，再登入時還原。
+- `CONFIG.api` 有填、而且是包成 App 時，Apple 和 Google 走真的登入，資料整份存到後端（`server/`，Cloudflare Workers + D1）。登入狀態存在 `device:session`。設定步驟在 [sign-in-setup.md](sign-in-setup.md)。
+- 後端第一階段只存整份快照（`snapshots` 表），還沒有拆成上面的關聯式資料表。
 - 沒登入時資料只在這台裝置。登入後要決定怎麼合併本機資料和雲端資料。

@@ -1,0 +1,20 @@
+# 地瓜卡後端：驗證 Google / Apple 登入，存每個帳號的資料。
+name = "digua-card-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "digua-card"
+database_id = "00000000-0000-0000-0000-000000000000"   # 執行 wrangler d1 create digua-card 後，換成它給的 id
+
+[vars]
+# Google Cloud 的 OAuth 用戶端 ID，逗號分隔（iOS 用戶端、網頁用戶端都放進來）
+GOOGLE_CLIENT_IDS = ""
+# Apple 登入的對象：App 的 Bundle ID
+APPLE_CLIENT_IDS = "com.assetflow.diguacard"
+# 允許呼叫這個後端的來源
+ALLOWED_ORIGINS = "capacitor://localhost,https://sutsz.github.io"
+
+# 另外要設一個密鑰（不要寫在這個檔案裡）：
+#   wrangler secret put SESSION_SECRET
