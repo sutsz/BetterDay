@@ -6,11 +6,11 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "digua-card"
-database_id = "00000000-0000-0000-0000-000000000000"   # 執行 wrangler d1 create digua-card 後，換成它給的 id
+database_id = "7a4ea2fa-ff65-4bb2-9656-c32326353a8e"   # 執行 wrangler d1 create digua-card 後，換成它給的 id
 
 [vars]
 # Google Cloud 的 OAuth 用戶端 ID，逗號分隔（iOS 用戶端、網頁用戶端都放進來）
-GOOGLE_CLIENT_IDS = ""
+GOOGLE_CLIENT_IDS = "629287255161-mglnjarte8ug7q2n571jkjkjuqi02fe8.apps.googleusercontent.com"
 # Apple 登入的對象：App 的 Bundle ID
 APPLE_CLIENT_IDS = "com.assetflow.diguacard"
 # 允許呼叫這個後端的來源

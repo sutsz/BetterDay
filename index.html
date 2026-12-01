@@ -329,8 +329,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   // ---------- 儲存 ----------
   // 真的登入的設定。api 留空時，全部都是測試用的假登入。設定步驟在 docs/sign-in-setup.md。
   var CONFIG = {
-    api: '',                 // 後端網址，例如 https://digua-card-api.<你的帳號>.workers.dev（結尾不要斜線）
-    googleIosClientId: ''    // Google Cloud 的 iOS OAuth 用戶端 ID（xxxx.apps.googleusercontent.com）
+    api: 'https://digua-card-api.sophiesu-design.workers.dev',                 // 後端網址，例如 https://digua-card-api.<你的帳號>.workers.dev（結尾不要斜線）
+    googleIosClientId: '629287255161-mglnjarte8ug7q2n571jkjkjuqi02fe8.apps.googleusercontent.com'    // Google Cloud 的 iOS OAuth 用戶端 ID（xxxx.apps.googleusercontent.com）
   };
   var REAL = !!(CONFIG.api && window.Capacitor && window.Capacitor.nativePromise && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   var mem = {};
