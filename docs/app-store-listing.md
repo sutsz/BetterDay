@@ -1,42 +1,24 @@
 # App Store 上架資料
 
-在 [App Store Connect](https://appstoreconnect.apple.com/) 建立 App 和填寫頁面時，照這份貼上。文案是草稿，可以改。
+欄位名稱照 [App Store Connect](https://appstoreconnect.apple.com/) 英文介面寫，照順序貼上就好。文案是草稿，可以改。
 
-## 建立 App（我的 App → 新增 App）
+build 1.0 (1) 已上傳。
 
-| 欄位 | 填什麼 |
-|---|---|
-| 平台 | iOS |
-| 名稱 | 地瓜卡 – Habit Stamp Card |
-| 主要語言 | 繁體中文 |
-| 套件識別碼 | com.assetflow.diguacard |
-| SKU | diguacard-ios（自己看的代號，使用者看不到） |
-| 使用者存取權限 | 完整存取權限 |
+## 1. 版本頁：Distribution → iOS App → 1.0 Prepare for Submission
 
-名稱在整個 App Store 不能和別人重複。如果被佔用，改成「地瓜卡 – 習慣集點卡」。
+### App Previews and Screenshots
 
-## App 資訊
+上傳 `appstore-screenshots/` 裡的 `01-home.png` 到 `06-shop.png`（1290 × 2796），放在 **iPhone 6.9" Display**。其他尺寸會自動沿用，不用 iPad 截圖。
 
-| 欄位 | 填什麼 |
-|---|---|
-| 副標題（30 字內） | 嚴選台農57號黃金地瓜集點卡 |
-| 主要類別 | 健康與健身 |
-| 次要類別 | 生活風格 |
-| 內容版權 | 不含第三方內容 |
-| 隱私權政策網址 | https://sutsz.github.io/BetterDay/privacy.html |
+**Header and Search Results** 那個分頁是選填的，可以跳過。
 
-## 價格與供應狀況
+### Promotional Text
 
-- 價格：免費
-- 供應地區：建議先只選台灣（介面只有繁體中文）
-
-## 版本資訊（1.0）
-
-**宣傳文字（170 字內，之後可以不送審就改）**
-
+```
 每完成一次習慣，就蓋一顆地瓜章。在健康的路上有你有瓜。
+```
 
-**描述**
+### Description
 
 ```
 地瓜卡把養成習慣變成集點卡：每做到一次，就蓋一顆地瓜章。
@@ -64,56 +46,45 @@
 地瓜卡提供的數字和建議是一般的營養衛教原則，不是醫療診斷或治療。有慢性病、服藥中、懷孕或哺乳時，請先詢問醫師或營養師。
 ```
 
-**關鍵字（100 字元內，用半形逗號分隔）**
+### Keywords
 
 ```
 習慣,打卡,集點,減重,增重,增肌,體重,健康,飲食,運動,習慣養成,減脂,目標,紀錄
 ```
 
-**支援網址**：https://sutsz.github.io/BetterDay/privacy.html（沒有其他網站時先用這頁，頁面最下面有聯絡信箱）
+### Support URL
 
-**行銷網址**：可以不填
+```
+https://sutsz.github.io/BetterDay/privacy.html
+```
 
-**版權**：2026 Assetflow Co., Ltd.
+### Marketing URL
 
-## 截圖
+留空。
 
-上傳 `appstore-screenshots/` 裡的 `01-home.png` 到 `06-shop.png`（1290 × 2796），放在「iPhone 6.9 吋顯示器」那一欄，其他尺寸會自動沿用。
+### Version
 
-App 只支援 iPhone，不用準備 iPad 截圖。
+`1.0`
 
-## App 隱私權（資料收集問卷）
+### Copyright
 
-「你或第三方合作夥伴是否從這個 App 收集資料？」選**是**，然後勾選下面四類。每一類後續的問題都一樣回答：
+```
+2026 Assetflow Co., Ltd.
+```
 
-- 用途：**App 功能**
-- 是否連結到使用者身分：**是**
-- 是否用於追蹤：**否**
+### Build
 
-| 類別 | 勾選的項目 | 對應 App 裡的資料 |
-|---|---|---|
-| 聯絡資訊 | 姓名、電子郵件地址 | 登入時 Apple / Google 提供的名稱和 Email |
-| 健康與健身 | 健康、健身 | 身高、體重、體脂、習慣紀錄、食物與症狀紀錄 |
-| 識別碼 | 使用者 ID | Apple / Google 的使用者代碼 |
-| 使用者內容 | 其他使用者內容 | 採買清單、自己輸入的文字 |
+按 **Add Build**，選 `1.0 (1)`。上傳後要等 Apple 處理完才會出現，通常 10 到 30 分鐘。
 
-## 年齡分級問卷
-
-所有暴力、成人內容、賭博等項目都選「無」。有兩題要注意：
-
-- 「醫療／治療資訊」：選**偶爾／輕微**（App 有減重和飲食建議）。
-- 「健康或保健主題」如果有這題：選**是**。
-
-結果應該會是 4+ 或 9+。
-
-## App 審查資訊
+### App Review Information
 
 | 欄位 | 填什麼 |
 |---|---|
-| 需要登入 | 不勾選（可以不登入使用全部功能） |
-| 聯絡資訊 | 你的姓名、電話、Email |
+| Sign-in required | 不要勾 |
+| Contact Information → First name / Last name / Phone number / Email | 你的聯絡資料 |
+| Attachment | 不用 |
 
-**備註（貼給審查人員）**
+**Notes**
 
 ```
 The app can be used fully without an account: tap "先不登入，直接開始" (Continue without signing in) on the first screen.
@@ -125,14 +96,87 @@ Beyond the web content, the app uses native features: Sign in with Apple, Google
 The app does not read from or write to HealthKit. Weight and nutrition guidance is general wellness information, shown with a notice to consult a doctor or dietitian.
 ```
 
-## 出口合規
+### App Store Version Release
 
-專案已設定為「不使用非豁免加密」，上傳後不會再問。
+選 **Manually release this version**：審核通過後由你自己按上架。
+
+## 2. General → App Information
+
+| 欄位 | 填什麼 |
+|---|---|
+| Name | `地瓜卡 – Habit Stamp Card`（已填） |
+| Subtitle | `嚴選台農57號黃金地瓜集點卡` |
+| Primary Language | Chinese (Traditional) |
+| Category → Primary | Health & Fitness |
+| Category → Secondary | Lifestyle |
+| Content Rights | 選 "No, it does not contain, show, or access third-party content" |
+| Age Rating | 按 **Set Up** 或 **Edit**，見下面 |
+
+### Age Rating 問卷
+
+所有項目選 **None**，只有這兩題不同：
+
+| 題目 | 選什麼 |
+|---|---|
+| Medical/Treatment Information | Infrequent/Mild |
+| Health or Wellness Topics（有這題的話） | Yes |
+
+結果應該是 4+ 或 9+。
+
+## 3. App Store → App Privacy
+
+### Privacy Policy URL
+
+```
+https://sutsz.github.io/BetterDay/privacy.html
+```
+
+**User Privacy Choices URL** 留空。
+
+### Data Collection（按 Get Started）
+
+"Do you or your third-party partners collect data from this app?" 選 **Yes, we collect data from this app**，然後勾這些：
+
+| 大類 | 勾選的項目 | 對應 App 裡的資料 |
+|---|---|---|
+| Contact Info | Name、Email Address | 登入時 Apple / Google 提供的名稱和 Email |
+| Health & Fitness | Health、Fitness | 身高、體重、體脂、習慣紀錄、食物與症狀紀錄 |
+| Identifiers | User ID | Apple / Google 的使用者代碼 |
+| User Content | Other User Content | 採買清單、自己輸入的文字 |
+
+每一項接下來的三個問題都一樣回答：
+
+| 題目 | 選什麼 |
+|---|---|
+| 用途（How is this data used?） | 只勾 **App Functionality** |
+| Is this data linked to the user's identity? | **Yes** |
+| Do you or your third-party partners use this data for tracking purposes? | **No** |
+
+全部答完後按 **Publish**。
+
+## 4. Monetization → Pricing and Availability
+
+| 欄位 | 填什麼 |
+|---|---|
+| Price Schedule → Base Country or Region | Taiwan |
+| Price | $0.00 (Free) |
+| App Availability | 建議只勾 **Taiwan**（介面只有繁體中文） |
+
+不選 China mainland，版本頁上方那兩個藍色提示（Security Assessment、AIGC Services Declaration）就不用處理。
+
+## 5. 送審
+
+回到版本頁，右上角按 **Add for Review**，再按 **Submit for Review**。
+
+Export Compliance 不會再問，專案已設定為不使用非豁免加密。
 
 ## 送審前的檢查
 
-- [ ] `privacy.html` 最下面的聯絡信箱已換成真的信箱，並已推上 GitHub（網址打得開）
-- [ ] Google Cloud 的 OAuth 同意畫面已按「發布應用程式」（否則只有測試名單的帳號能用 Google 登入）
+- [x] 隱私權政策網址打得開，聯絡信箱已填
+- [x] build 1.0 (1) 已上傳
+- [ ] Google Cloud 的 OAuth consent screen 已按 **Publish app**（否則只有測試名單的帳號能用 Google 登入）
 - [ ] Apple Developer 的 App ID `com.assetflow.diguacard` 已勾選 Sign In with Apple
 - [ ] 用實機測過 Apple 登入、Google 登入、刪除帳號
 - [ ] 晚上 8 點的提醒實際收到過一次
+- [ ] 刪除帳號時撤銷 Apple 登入（還沒做，可能被退件）
+- [ ] 健康建議附上資料來源（還沒做，可能被退件）
