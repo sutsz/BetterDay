@@ -862,7 +862,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
         '<button class="btn btn-ghost" data-act="provider" data-p="email">使用 Email 註冊或登入</button>') +
         '<button class="btn btn-main" data-act="next" style="flex:none;margin-top:6px">先不登入，直接開始</button></div>' +
         (hasData ? '<button class="link" data-act="skip" style="align-self:center">我已經在用了，略過設定</button>' : '') +
-        '<p class="foot">' + (REAL ? '登入後，資料會跟著帳號，換手機也帶得走。' : '現在是測試用的假登入，不會連到真的帳號，資料只存在這台裝置。') + '</p>';
+        '<p class="foot">' + (REAL ? '登入後，資料會跟著帳號，換手機也帶得走。' : '現在是測試用的假登入，不會連到真的帳號，資料只存在這台裝置。') + ' <a href="https://sutsz.github.io/BetterDay/privacy.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">隱私權政策</a></p>';
     } else if(ob.step === 'goal'){
       h = obTop(1) + obHead('你最想達成什麼？', '選一個主要目標，之後的習慣卡會跟著它安排。') +
         '<div style="display:flex;flex-direction:column;gap:12px">' + GOALS.map(function(g){
@@ -1098,6 +1098,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
           : '<p class="sub">測試用的假登入。資料還沒有真的上傳，只存在這台裝置。</p><button class="btn btn-ghost" data-acct="out" style="flex:none">登出</button>')
       : '<h2 style="font-size:16px">帳號</h2><p class="sub">還沒登入，資料只存在這台裝置。' + (REAL ? '登入後，換手機也帶得走。' : '現在是測試用的假登入。') + '</p><div class="chips" style="gap:10px">' +
         Object.keys(PROVIDERS).filter(function(k){ return !REAL || realAuth(k); }).map(function(k){ return '<button type="button" class="pref" data-acct="in" data-p="' + k + '">' + PROVIDERS[k] + '</button>'; }).join('') + '</div>';
+    el.insertAdjacentHTML('beforeend', '<p class="foot"><a href="https://sutsz.github.io/BetterDay/privacy.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">隱私權政策</a></p>');
   }
   document.getElementById('account').addEventListener('click', function(e){
     var b = e.target.closest('[data-acct]'); if(!b) return;

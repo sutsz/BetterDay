@@ -4,5 +4,5 @@ import { cpSync, mkdirSync, rmSync } from 'node:fs';
 const out = 'www';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const f of ['index.html', 'stamps', 'apple-touch-icon.png', 'icon-512.png']) cpSync(f, `${out}/${f}`, { recursive: true });
+for (const f of ['index.html', 'privacy.html', 'stamps', 'apple-touch-icon.png', 'icon-512.png']) cpSync(f, `${out}/${f}`, { recursive: true });
 console.log('www/ ready');
