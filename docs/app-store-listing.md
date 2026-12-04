@@ -2,7 +2,7 @@
 
 欄位名稱照 [App Store Connect](https://appstoreconnect.apple.com/) 英文介面寫，照順序貼上就好。文案是草稿，可以改。
 
-build 1.0 (3) 已上傳，送審請選這一版。
+build 1.0 (4) 已上傳，送審請選這一版。
 
 ## 1. 版本頁：Distribution → iOS App → 1.0 Prepare for Submission
 
@@ -74,7 +74,7 @@ https://sutsz.github.io/BetterDay/privacy.html
 
 ### Build
 
-按 **Add Build**，選 `1.0 (3)`。上傳後要等 Apple 處理完才會出現，通常 10 到 30 分鐘。
+按 **Add Build**，選 `1.0 (4)`。上傳後要等 Apple 處理完才會出現，通常 10 到 30 分鐘。
 
 ### App Review Information
 
@@ -173,10 +173,10 @@ Export Compliance 不會再問，專案已設定為不使用非豁免加密。
 ## 送審前的檢查
 
 - [x] 隱私權政策網址打得開，聯絡信箱已填
-- [x] build 1.0 (3) 已上傳
+- [x] build 1.0 (4) 已上傳
 - [ ] Google Cloud 的 OAuth consent screen 已按 **Publish app**（否則只有測試名單的帳號能用 Google 登入）
 - [ ] Apple Developer 的 App ID `com.assetflow.diguacard` 已勾選 Sign In with Apple
 - [ ] 用實機測過 Apple 登入、Google 登入、刪除帳號
 - [ ] 晚上 8 點的提醒實際收到過一次
-- [ ] 刪除帳號時撤銷 Apple 登入（還沒做，可能被退件）
+- [ ] 刪除帳號時撤銷 Apple 登入：程式已寫好，還要照 `docs/sign-in-setup.md` 第五節設定金鑰並部署後端
 - [x] 健康建議附上資料來源（計畫頁最下方「資料來源」）

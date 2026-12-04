@@ -15,6 +15,7 @@ create table if not exists auth_identities (
   provider_user_id  text not null,          -- Google / Apple 給的使用者 id（token 裡的 sub）
   user_id           text not null references users(id) on delete cascade,
   email             text,
+  refresh_token     text,                   -- 只有 Apple：刪除帳號時用來向 Apple 撤銷授權
   created_at        text not null default (datetime('now')),
   primary key (provider, provider_user_id)
 );

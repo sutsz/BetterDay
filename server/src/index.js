@@ -1,10 +1,11 @@
 // 地瓜卡後端（Cloudflare Workers + D1）
-//   POST   /auth/google | /auth/apple   { idToken, name? } → { token, user, data }
+//   POST   /auth/google | /auth/apple   { idToken, name?, authorizationCode? } → { token, user, data }
 //   GET    /me/data                      → { data, updatedAt }
 //   PUT    /me/data   { data }           → { ok, updatedAt }
-//   DELETE /me                           → 刪除帳號和所有資料
+//   DELETE /me                           → 刪除帳號和所有資料，並向 Apple 撤銷登入授權
 import { SignJWT, jwtVerify } from 'jose';
 import { verifyIdToken, PROVIDERS } from './verify.js';
+import { exchangeCode, revoke } from './apple.js';
 
 const SESSION_DAYS = 90;
 const MAX_DATA_BYTES = 512 * 1024;
@@ -60,6 +61,11 @@ async function signIn(provider, req, env) {
       env.DB.prepare('insert into auth_identities (provider, provider_user_id, user_id, email) values (?, ?, ?, ?)').bind(provider, who.sub, userId, who.email),
     ]);
   }
+  // Apple：把授權碼換成 refresh token 存起來，刪除帳號時才能向 Apple 撤銷授權。
+  if (provider === 'apple') {
+    const refresh = await exchangeCode(env, body.authorizationCode);
+    if (refresh) await env.DB.prepare('update auth_identities set refresh_token = ? where provider = ? and provider_user_id = ?').bind(refresh, provider, who.sub).run();
+  }
   const user = await env.DB.prepare('select id, display_name, email from users where id = ?').bind(userId).first();
   const snap = await env.DB.prepare('select data, updated_at from snapshots where user_id = ?').bind(userId).first();
   return [{
@@ -109,6 +115,9 @@ export default {
           return send({ ok: true, updatedAt: now });
         }
         if (path === '/me' && req.method === 'DELETE') {
+          // 先向 Apple 撤銷授權。撤銷失敗不擋刪除：使用者要求刪資料，資料一定要刪掉。
+          const apple = await env.DB.prepare("select refresh_token from auth_identities where user_id = ? and provider = 'apple' and refresh_token is not null").bind(userId).all();
+          for (const row of apple.results || []) await revoke(env, row.refresh_token);
           await env.DB.batch([
             env.DB.prepare('delete from snapshots where user_id = ?').bind(userId),
             env.DB.prepare('delete from auth_identities where user_id = ?').bind(userId),

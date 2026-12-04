@@ -13,8 +13,12 @@ database_id = "7a4ea2fa-ff65-4bb2-9656-c32326353a8e"   # 執行 wrangler d1 crea
 GOOGLE_CLIENT_IDS = "629287255161-mglnjarte8ug7q2n571jkjkjuqi02fe8.apps.googleusercontent.com"
 # Apple 登入的對象：App 的 Bundle ID
 APPLE_CLIENT_IDS = "com.assetflow.diguacard"
+# 撤銷 Apple 登入用：Apple Developer 的 Team ID，和 Sign in with Apple 金鑰的 Key ID
+APPLE_TEAM_ID = "K7LXZ4GY2Q"
+APPLE_KEY_ID = ""
 # 允許呼叫這個後端的來源
 ALLOWED_ORIGINS = "capacitor://localhost,https://sutsz.github.io"
 
 # 另外要設一個密鑰（不要寫在這個檔案裡）：
 #   wrangler secret put SESSION_SECRET
+#   wrangler secret put APPLE_PRIVATE_KEY   （.p8 檔的內容）

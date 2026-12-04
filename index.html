@@ -1022,7 +1022,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       var res = (r && r.result) || {}, pf = res.profile || {};
       if(!res.idToken) throw new Error('no_id_token');
       var name = pf.name || [pf.familyName, pf.givenName].filter(Boolean).join('');
-      return api('POST', '/auth/' + provider, { idToken:res.idToken, name:name });
+      // Apple 的授權碼：後端換成 refresh token 存起來，刪除帳號時用來向 Apple 撤銷授權。
+      var code = provider === 'apple' ? (res.authorizationCode || (res.accessToken && res.accessToken.token) || '') : '';
+      return api('POST', '/auth/' + provider, { idToken:res.idToken, name:name, authorizationCode:code || undefined });
     }).then(function(j){
       save('device:session', j.token); remoteSnap[j.user.id] = j.data || null;
       return { id:j.user.id, provider:provider, name:j.user.name || PROVIDERS[provider] + ' 用戶', email:j.user.email || '', real:true };

@@ -128,9 +128,37 @@ Xcode 專案這邊我已經加好對應的設定（`ios/App/App/App.entitlements
 - **Google**：模擬器就能測。
 - **Apple**：模擬器要先在「設定」登入一個 Apple 帳號，而且常常不穩。建議用實機測。
 
+## 五、刪除帳號時撤銷 Apple 登入
+
+Apple 要求：刪除帳號時，要同時向 Apple 撤銷這個 App 的登入授權。程式已經寫好（`server/src/apple.js`），要一把 Apple 的金鑰才會啟用。沒設定金鑰時，刪除帳號只會刪掉後端的資料。
+
+1. 在 [Apple Developer → Keys](https://developer.apple.com/account/resources/authkeys/list) 按 **+**，名稱隨意（例如 `DiguaCard Sign in with Apple`），勾選 **Sign in with Apple**，按 **Configure**，Primary App ID 選 `com.assetflow.diguacard`，儲存後按 **Register**。
+2. 下載 `.p8` 檔（只能下載一次），並記下頁面上的 **Key ID**（10 個字元）。
+3. 把 Key ID 填進 `server/wrangler.toml` 的 `APPLE_KEY_ID`。
+4. 在終端機進到 `server/`，依序執行：
+
+   ```bash
+   npx wrangler d1 execute digua-card --remote --command "alter table auth_identities add column refresh_token text"
+   ```
+
+   ```bash
+   npx wrangler secret put APPLE_PRIVATE_KEY < ~/Downloads/AuthKey_XXXXXXXXXX.p8
+   ```
+
+   ```bash
+   npm run deploy
+   ```
+
+   第一行只要執行一次（幫資料表加一個欄位）。第二行的檔名換成你下載的那個。
+
+`.p8` 是密碼等級的檔案，不要放進這個資料夾，也不要傳給別人。
+
+運作方式：用 Apple 登入時，App 把 Apple 給的授權碼傳給後端，後端向 Apple 換成 refresh token 存起來。刪除帳號時，後端先拿它向 Apple 撤銷，再刪資料。設定金鑰之前就登入過的 Apple 帳號沒有存到 refresh token，要登出再登入一次，之後刪除才會撤銷。
+
+確認有沒有成功：用 Apple 登入後刪除帳號，到 iPhone 的「設定 → 你的名字 → 使用 Apple 登入」，地瓜卡應該不在清單裡。
+
 ## 上架前還要補的
 
-- **刪除帳號時撤銷 Apple 登入。** Apple 要求刪除帳號時，同時向 Apple 撤銷授權。這需要在 Apple Developer 建一把金鑰（.p8）放到後端，現在還沒做。目前刪除帳號只會刪掉我們後端的資料。
 - **隱私權政策。** 有帳號就需要一頁隱私權政策的網址，App Store 送審時要填。
 - **多裝置同時用。** 現在是整份資料覆蓋：兩支手機同時用同一個帳號，後存的會蓋掉先存的。
 
@@ -143,7 +171,7 @@ Xcode 專案這邊我已經加好對應的設定（`ios/App/App/App.entitlements
 | `POST /auth/google`、`POST /auth/apple` | 收 App 拿到的登入憑證，向 Google / Apple 的公鑰驗證簽章、發行者、對象和期限。通過就建立或找到使用者，回傳登入狀態和這個帳號的資料 |
 | `GET /me/data` | 讀這個帳號的資料 |
 | `PUT /me/data` | 存這個帳號的資料（上限 512 KB，只收 `bd:` 開頭的欄位） |
-| `DELETE /me` | 刪除帳號和所有資料 |
+| `DELETE /me` | 刪除帳號和所有資料，並向 Apple 撤銷登入授權 |
 
 登入狀態有效 90 天。後端只接受來自 App 和 `https://sutsz.github.io` 的呼叫。
 
