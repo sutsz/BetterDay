@@ -15,7 +15,7 @@ GOOGLE_CLIENT_IDS = "629287255161-mglnjarte8ug7q2n571jkjkjuqi02fe8.apps.googleus
 APPLE_CLIENT_IDS = "com.assetflow.diguacard"
 # 撤銷 Apple 登入用：Apple Developer 的 Team ID，和 Sign in with Apple 金鑰的 Key ID
 APPLE_TEAM_ID = "K7LXZ4GY2Q"
-APPLE_KEY_ID = ""
+APPLE_KEY_ID = "F69B4N7VW8"
 # 允許呼叫這個後端的來源
 ALLOWED_ORIGINS = "capacitor://localhost,https://sutsz.github.io"
 
