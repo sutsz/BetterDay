@@ -239,6 +239,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   <div id="weekList" style="display:flex;flex-direction:column;gap:8px"></div>
   <p class="foot" id="planFoot"></p>
   <button class="link" id="resetPlan" style="align-self:center">重新設定目標</button>
+  <div id="planSources"></div>
   <div class="card" id="remind" hidden></div>
   <div class="card" id="account"></div>
 </section>
@@ -521,7 +522,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     document.getElementById('planFoot').innerHTML = PLAN.legacy
       ? '這是最早設定的 8 週計畫。按下面的「重新設定目標」，可以依身高體重重新算週數和習慣卡。'
       : '目標體重和週數是在設定時依健康速度算出來的。';
-    renderAccount(); Remind.render();
+    renderAccount(); Remind.render(); document.getElementById('planSources').innerHTML = sourcesHtml();
     var sp = load('bd:plan', null), pd = document.getElementById('planDaily');
     pd.hidden = !(sp && sp.goalType === 'lose' && sp.proteinMinG);
     if(!pd.hidden) document.getElementById('planDailyGrid').innerHTML = [
@@ -714,8 +715,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     if(tw / m2 < 18.5 || tw / m2 > 27) return { ok:false, bad:true, msg:'目標體重 ' + tw + ' kg 的 BMI 是 ' + bmi + (tw / m2 < 18.5 ? '，低於' : '，高於') + '健康範圍。以你的身高，健康體重大約是 ' + lo + '–' + hi + ' kg。請調整目標再繼續。' };
     if(ob.goal === 'gain' && tw <= w) return { ok:false, bad:true, msg:'你選的是增重，目標體重要比現在的體重高。' };
     if(ob.goal === 'lose' && tw >= w) return { ok:false, bad:true, msg:'你選的是減重，目標體重要比現在的體重低。' };
-    var cb = w / m2, extra = (cb < 18.5 || cb > 27) ? '你現在的 BMI 是 ' + r1(cb) + '，不在一般健康範圍內，建議也和醫師聊聊。' : '';
-    return { ok:true, msg:'目標體重的 BMI 是 ' + bmi + '，在健康範圍內。' + extra };
+    var cb = w / m2, extra = (cb < 18.5 || cb >= 27) ? '你現在的 BMI 是 ' + r1(cb) + '，不在一般健康範圍內，建議也和醫師聊聊。' : '';
+    return { ok:true, msg:'目標體重的 BMI 是 ' + bmi + (tw / m2 >= 24 ? '，屬於過重（24 以上），但還沒到肥胖（27）。可以當作階段目標。' : '，在健康範圍內（18.5–24）。') + extra };
   }
 
   // 依體重差距算出兩個健康的週數
@@ -769,7 +770,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
                 '<div class="field"><label for="ob-wake">起床時間</label><div class="box"><input id="ob-wake" data-f="wake" type="time" value="' + esc(d.wakeTime) + '"></div></div></div>'
               : '<b class="nowrap" style="font-size:19px;color:var(--brown-ink)">' + esc(d.bedTime) + ' 上床 · ' + esc(d.wakeTime) + ' 起床</b>') +
         '<p class="msg" id="sleepMsg" role="status" style="background:var(--bg)">' + sleepNote(d.bedTime, d.wakeTime) + '</p></div>' +
-      '<p class="msg" style="background:var(--card)"><b>先問醫師或營養師的情況</b><br>BMI 30 以上、有糖尿病或其他慢性病、正在服藥、懷孕或哺乳、未滿 18 歲。這裡的數字是一般原則估算的，不能取代個人化的醫療建議。</p>';
+      '<p class="msg" style="background:var(--card)"><b>先問醫師或營養師的情況</b><br>BMI 30 以上、有糖尿病或其他慢性病、正在服藥、懷孕或哺乳、未滿 18 歲。這裡的數字是一般原則估算的，不能取代個人化的醫療建議。</p>' + sourcesHtml();
   }
 
   // 減重的指引放進各張習慣卡的「查看做法」
@@ -1117,6 +1118,26 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     if(u.real){ drop('device:session'); social('logout', { provider:u.provider }).catch(function(){}); }
     ob = null; refreshWeek(); location.hash = '#home'; route(); toast('已登出');
   });
+
+  // ---------- 資料來源（Apple 要求健康資訊標明出處） ----------
+  var SOURCES = [
+    ['健康體重和 BMI', 'BMI 18.5 到 24 是健康體重，24 以上過重，27 以上肥胖。', '國民健康署：成人健康體位標準', 'https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=542&pid=9737'],
+    ['減重速度和熱量赤字', '每天減少約 500 大卡，每週約減 0.5 到 1 公斤；每天攝取不宜低於 1200 大卡。App 用每公斤約 7700 大卡換算赤字。', '國民健康署：個人一天所需熱量知多少？安全有效減重的第一步', 'https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=542&pid=9730'],
+    ['蛋白質', '一般成人每公斤體重約 1.1 公克。減重時搭配運動，每公斤 1.2 到 1.6 公克有助於留住肌肉。', '國民健康署：國人膳食營養素參考攝取量第八版', 'https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=4248&pid=12285',
+      'Exercise and dietary recommendations to preserve musculoskeletal health during weight loss in adults with obesity（2025）', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12534310/'],
+    ['喝水', '成人每天至少 1500 毫升白開水，分次慢慢喝。App 用每公斤體重 30 毫升估算，最少 1500 毫升。', '國民健康署：清涼消暑 聰明喝水笑「喝」呵', 'https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=4306&pid=14493'],
+    ['運動', '成人每週至少 150 分鐘中等強度有氧運動，加上每週 2 天以上的肌力訓練。', 'World Health Organization: Physical activity', 'https://www.who.int/news-room/fact-sheets/detail/physical-activity'],
+    ['睡眠', '成人每天至少睡 7 小時。', 'U.S. CDC: About Sleep', 'https://www.cdc.gov/sleep/about/index.html'],
+    ['增重', '慢慢增加，每天多吃約 300 到 500 大卡。App 換算成每週約 0.25 到 0.5 公斤。', 'NHS: Healthy ways to gain weight', 'https://www.nhs.uk/live-well/healthy-weight/managing-your-weight/healthy-ways-to-gain-weight/']
+  ];
+  function sourcesHtml(){
+    return '<details class="prev"><summary style="justify-content:space-between">資料來源<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div style="padding:0 18px 16px;display:flex;flex-direction:column;gap:12px">' +
+      SOURCES.map(function(x){
+        var links = ''; for(var i = 2; i < x.length; i += 2) links += '<a href="' + x[i+1] + '" target="_blank" rel="noopener" style="display:block;color:var(--brown-ink);text-decoration:underline;overflow-wrap:anywhere">' + esc(x[i]) + '</a>';
+        return '<div style="font-size:14px;line-height:1.7"><b>' + x[0] + '</b><br><span style="color:var(--muted)">' + x[1] + '</span>' + links + '</div>';
+      }).join('') +
+      '<p class="sub">這些是一般的衛教原則，不是醫療診斷或治療。有慢性病、服藥中、懷孕或哺乳時，請先詢問醫師或營養師。</p></div></details>';
+  }
 
   // ---------- 每日提醒（只有包成 App 才有） ----------
   // 規則：當天還沒蓋任何章，晚上 8 點提醒一次。
