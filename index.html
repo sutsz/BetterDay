@@ -491,8 +491,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   var GOAL_NAME = { gain:'增重', lose:'減重', muscle:'增肌', keep:'維持' };
   function getPlan(){
     var p = load('bd:plan', null);
-    if(p) return { start:p.startWeek, weeks:p.weeks, from:p.startWeightKg, to:p.targetWeightKg, goal:p.goalType, fat:p.startBodyFatPct, fatTo:p.targetBodyFatPct, legacy:false };
-    return { start:'2026-11-23', weeks:8, from:49, to:52.2, goal:'gain', fat:18.2, fatTo:null, legacy:true };
+    if(p) return { start:p.startWeek, weeks:p.weeks, from:p.startWeightKg, to:p.targetWeightKg, goal:p.goalType, h:p.heightCm, legacy:false };
+    return { start:'2026-11-23', weeks:8, from:49, to:52.2, goal:'gain', h:null, legacy:true };
   }
   function r1(v){ return Math.round(v*10)/10; }
   function r2(v){ return Math.round(v*100)/100; }
@@ -517,7 +517,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     document.getElementById('planStats').innerHTML = [
       ['體重', signed(total) + ' kg', PLAN.from + ' → ' + PLAN.to],
       ['每週', signed(perWeek) + ' kg', '共 ' + PLAN.weeks + ' 週'],
-      ['體脂肪率', PLAN.fatTo ? PLAN.fatTo + '%' : '維持', PLAN.fat ? '現在 ' + PLAN.fat + '%' : '未填']
+      (function(){ var m2 = PLAN.h ? (PLAN.h/100) * (PLAN.h/100) : 0; return m2 ? ['目標 BMI', String(r1(PLAN.to / m2)), '起始 ' + r1(PLAN.from / m2)] : ['目標', PLAN.to + ' kg', '起始 ' + PLAN.from + ' kg']; })()
     ].map(function(x){ return '<div class="card" style="padding:14px;gap:4px"><span class="sub">'+x[0]+'</span><b class="r nowrap" style="font-size:18px;font-weight:400">'+x[1]+'</b><span class="sub nowrap" style="font-size:11px">'+x[2]+'</span></div>'; }).join('');
     document.getElementById('planFoot').innerHTML = PLAN.legacy
       ? '這是最早設定的 8 週計畫。按下面的「重新設定目標」，可以依身高體重重新算週數和習慣卡。'
@@ -689,9 +689,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   // 規則說明在 docs/data-model.md。門檻是示意數字，上線前需要營養師確認。
   var GOALS = [
     { id:'gain', title:'增重', sub:'體重偏輕，想健康地多長一點', icon:'bowl' },
-    { id:'lose', title:'減重、減脂', sub:'想慢慢降體重或體脂', icon:'run' },
-    { id:'muscle', title:'增肌', sub:'體重差不多，想多長肌肉', icon:'lift' },
-    { id:'keep', title:'維持健康', sub:'保持現在的體重，養成好習慣', icon:'heart' }
+    { id:'lose', title:'減重', sub:'想慢慢把體重降下來', icon:'run' },
+    { id:'keep', title:'維持', sub:'保持現在的體重，養成好習慣', icon:'heart' }
   ];
   var PREFS = [['fiber','多吃膳食纖維'], ['allergy','少吃過敏食物'], ['protein','多吃蛋白質'], ['water','多喝水'], ['sugar','少喝含糖飲料'], ['processed','少吃加工食品'], ['regular','三餐定時']];
   var OB_STEPS = ['login', 'goal', 'body', 'diet', 'weeks', 'cards', 'shop'];
@@ -701,22 +700,32 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   function newDraft(){
     var p = load('bd:plan', null) || {};
     var prefs = {}; (p.dietPrefs || []).forEach(function(c){ prefs[c] = true; });
-    return { step:'login', goal:p.goalType || 'gain', h:p.heightCm || '', w:'', f:'', tw:'', tf:'', prefs:prefs, note:p.dietNote || '', pace:'steady', cards:null, shop:null, cardsFor:'', user:null, bed:p.bedTime || '23:00', wake:p.wakeTime || '07:00' };
+    return { step:'login', goal:(p.goalType === 'muscle' ? 'keep' : p.goalType) || 'gain', h:p.heightCm || '', w:'', tw:'', prefs:prefs, note:p.dietNote || '', pace:'steady', cards:null, shop:null, cardsFor:'', user:null, bed:p.bedTime || '23:00', wake:p.wakeTime || '07:00' };
   }
   function num(v){ var n = parseFloat(v); return isNaN(n) ? null : n; }
   function prefLabel(code){ var f = PREFS.filter(function(x){ return x[0] === code; })[0]; return f ? f[1] : code; }
 
-  // 身體數據檢查：目標 BMI 要在 18.5–27，否則擋下
+  // 身體數據檢查：目標不必落在健康範圍，但要往健康的方向走。
+  // 減重：目標比現在低，且不低於 BMI 18.5。增重：目標比現在高，且不高於 BMI 24。維持：目標就是現在的體重，不擋。
+  // 一次計畫最長 52 週，照穩穩來的速度減（增）不完的，請使用者先設階段目標。
   function checkBody(){
+    var keep = ob.goal === 'keep'; if(keep) ob.tw = ob.w;
     var h = num(ob.h), w = num(ob.w), tw = num(ob.tw);
-    if(!h || !w || !tw) return { ok:false, quiet:true, msg:'請填入身高、現在體重和目標體重。' };
+    if(!h || !w || !tw) return { ok:false, quiet:true, msg:keep ? '請填入身高和現在的體重。' : '請填入身高、現在體重和目標體重。' };
     if(h < 100 || h > 230 || w < 25 || w > 250) return { ok:false, msg:'身高或體重看起來不太對，請再確認一次。' };
-    var m2 = (h/100) * (h/100), bmi = r1(tw / m2), lo = Math.ceil(18.5*m2*10)/10, hi = Math.floor(24*m2*10)/10;
-    if(tw / m2 < 18.5 || tw / m2 > 27) return { ok:false, bad:true, msg:'目標體重 ' + tw + ' kg 的 BMI 是 ' + bmi + (tw / m2 < 18.5 ? '，低於' : '，高於') + '健康範圍。以你的身高，健康體重大約是 ' + lo + '–' + hi + ' kg。請調整目標再繼續。' };
-    if(ob.goal === 'gain' && tw <= w) return { ok:false, bad:true, msg:'你選的是增重，目標體重要比現在的體重高。' };
-    if(ob.goal === 'lose' && tw >= w) return { ok:false, bad:true, msg:'你選的是減重，目標體重要比現在的體重低。' };
-    var cb = w / m2, extra = (cb < 18.5 || cb >= 27) ? '你現在的 BMI 是 ' + r1(cb) + '，不在一般健康範圍內，建議也和醫師聊聊。' : '';
-    return { ok:true, msg:'目標體重的 BMI 是 ' + bmi + (tw / m2 >= 24 ? '，屬於過重（24 以上），但還沒到肥胖（27）。可以當作階段目標。' : '，在健康範圍內（18.5–24）。') + extra };
+    var m2 = (h/100) * (h/100), cb = w / m2, tb = tw / m2, bmi = r1(tb), lo = Math.ceil(18.5*m2*10)/10, hi = Math.floor(24*m2*10)/10;
+    var doctor = (cb < 18.5 || cb >= 27) ? '你現在的 BMI 是 ' + r1(cb) + '，建議也和醫師聊聊。' : '';
+    if(keep) return { ok:true, msg:'你現在的 BMI 是 ' + r1(cb) + (cb < 18.5 ? '，低於健康範圍（18.5–24）。想調整體重的話，可以回上一步改選增重。建議也和醫師聊聊。' : cb >= 24 ? '，高於健康範圍（18.5–24）。想調整體重的話，可以回上一步改選減重。' + (cb >= 27 ? '建議也和醫師聊聊。' : '') : '，在健康範圍內（18.5–24）。') };
+    var gain = ob.goal === 'gain';
+    if(gain && tw <= w) return { ok:false, bad:true, msg:'你選的是增重，目標體重要比現在的體重高。' };
+    if(!gain && tw >= w) return { ok:false, bad:true, msg:'你選的是減重，目標體重要比現在的體重低。' };
+    if(!gain && tb < 18.5) return { ok:false, bad:true, msg:'目標體重 ' + tw + ' kg 的 BMI 是 ' + bmi + '，低於健康範圍。以你的身高，最低請設在 ' + lo + ' kg。' };
+    if(gain && tb > 24) return { ok:false, bad:true, msg:'目標體重 ' + tw + ' kg 的 BMI 是 ' + bmi + '，高於健康範圍。以你的身高，最高請設在 ' + hi + ' kg。' };
+    var slow = gain ? 0.25 : Math.min(0.5, w * 0.005), most = Math.floor(slow * 52 * 10) / 10;
+    if(Math.abs(tw - w) > most + 0.001) return { ok:false, bad:true, msg:'一次計畫最長 52 週，照健康的速度最多' + (gain ? '增加 ' : '減 ') + most + ' kg。請先把目標設在 ' + r1(gain ? w + most : w - most) + ' kg ' + (gain ? '以內' : '以上') + '，達成後再設下一段。' };
+    var where = tb < 18.5 ? '還低於健康範圍（18.5–24），但比現在的 ' + r1(cb) + ' 更接近，是合理的階段目標。'
+      : tb >= 24 ? '還高於健康範圍（18.5–24），但比現在的 ' + r1(cb) + ' 更接近，是合理的階段目標。' : '在健康範圍內（18.5–24）。';
+    return { ok:true, msg:'目標體重的 BMI 是 ' + bmi + '，' + where + doctor };
   }
 
   // 依體重差距算出兩個健康的週數
@@ -871,9 +880,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
           return '<button type="button" class="ob-opt'+(on?' on':'')+'" data-act="goal" data-id="'+g.id+'" aria-pressed="'+on+'">'+art(g.icon, 58)+'<span class="grow" style="display:flex;flex-direction:column;gap:3px"><span class="r" style="font-size:19px">'+g.title+'</span><span class="sub">'+g.sub+'</span></span><span class="ob-dot">'+(on?CHECK:'')+'</span></button>';
         }).join('') + '</div><div class="grow"></div><button class="btn btn-main" data-act="next" style="flex:none">下一步</button>';
     } else if(ob.step === 'body'){
-      h = obTop(2) + obHead('現在的你，和想去的地方', '目標：' + GOAL_NAME[ob.goal] + '。體脂不知道可以先不填。') +
-        '<div class="card"><h2 style="font-size:17px">現在</h2>' + field('h', '身高', 'cm') + '<div class="grid2">' + field('w', '體重', 'kg') + field('f', '體脂', '%', true) + '</div></div>' +
-        '<div class="card"><h2 style="font-size:17px">目標</h2><div class="grid2">' + field('tw', '目標體重', 'kg') + field('tf', '目標體脂', '%', true) + '</div><p class="msg" id="obMsg" role="status"></p></div>' +
+      h = obTop(2) + obHead(ob.goal === 'keep' ? '現在的你' : '現在的你，和想去的地方', ob.goal === 'keep' ? '目標：維持現在的體重。' : '目標：' + GOAL_NAME[ob.goal] + '。不用一次到位，往健康的方向走就可以。') +
+        '<div class="card"><h2 style="font-size:17px">現在</h2><div class="grid2">' + field('h', '身高', 'cm') + field('w', '體重', 'kg') + '</div>' + (ob.goal === 'keep' ? '<p class="msg" id="obMsg" role="status"></p>' : '') + '</div>' +
+        (ob.goal === 'keep' ? '' : '<div class="card"><h2 style="font-size:17px">目標</h2>' + field('tw', '目標體重', 'kg') + '<p class="msg" id="obMsg" role="status"></p></div>') +
         '<div class="grow"></div><button class="btn btn-main" id="obNext" data-act="next" style="flex:none">下一步</button>';
     } else if(ob.step === 'diet'){
       h = obTop(3) + obHead('還有想改善的飲食習慣嗎？', '可以複選，也可以略過。選了的會放進你的飲食習慣卡和採買清單。') +
@@ -886,7 +895,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
         : o.gain ? '健康的增重速度是每週 0.25 到 0.5 kg。把你要增加的 ' + r1(o.delta) + ' kg 分別用這兩個速度換算，就是這兩個週數。更快的容易長成脂肪，所以不提供。'
         : '健康的減重速度是每週體重的 0.5% 到 1%，最多每週 1 kg，以你來說是 ' + r2(o.slow) + ' 到 ' + r2(o.fast) + ' kg。把你要減少的 ' + r1(o.delta) + ' kg 用這兩個速度換算，就是這兩個週數。';
       h = obTop(4) + obHead('想用多久達成？', o.flat ? '選一個養成習慣的長度。' : '依你要' + verb + '的幅度，算出兩個健康的速度。') +
-        '<div class="hero" style="padding:14px 18px;gap:14px">'+art('weigh', 56)+'<div style="display:flex;flex-direction:column;gap:2px"><span class="nowrap" style="font-size:22px;font-weight:800;color:var(--brown-ink)">'+w+' → '+tw+' kg</span><span class="sub nowrap">'+(o.flat?'維持在這個體重附近':'一共要'+verb+' '+r1(o.delta)+' kg')+'</span></div></div>' +
+        '<div class="hero" style="padding:14px 18px;gap:14px">'+art('weigh', 56)+'<div style="display:flex;flex-direction:column;gap:2px"><span class="nowrap" style="font-size:22px;font-weight:800;color:var(--brown-ink)">'+(ob.goal === 'keep' ? '維持 '+w : w+' → '+tw)+' kg</span><span class="sub nowrap">'+(o.flat?'維持在這個體重附近':'一共要'+verb+' '+r1(o.delta)+' kg')+'</span></div></div>' +
         '<div style="display:flex;flex-direction:column;gap:12px">' + o.list.map(function(x){
           var on = ob.pace === x.id, per = r2((tw - w) / x.weeks);
           var note = o.flat ? (x.id === 'steady' ? '時間長一點，習慣比較穩。' : '先試一輪，結束後可以再設定。')
@@ -905,7 +914,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     } else if(ob.step === 'cards'){
       var KIND = { diet:'飲食調整', strength:'無氧', cardio:'有氧', sleep:'作息' }, wk = weekOptions().list.filter(function(x){ return x.id === ob.pace; })[0].weeks;
       var nOn = ob.cards.filter(function(c){ return c.on; }).length, base = [], more = [];
-      h = obTop(ob.goal === 'lose' ? 6 : 5) + obHead('你的' + ['', '一', '兩', '三', '四', '五'][nOn] + '張習慣卡', GOAL_NAME[ob.goal] + ' · ' + wk + ' 週 · ' + num(ob.w) + ' → ' + num(ob.tw) + ' kg<br>每完成一次，就蓋一顆地瓜章。') +
+      h = obTop(ob.goal === 'lose' ? 6 : 5) + obHead('你的' + ['', '一', '兩', '三', '四', '五'][nOn] + '張習慣卡', GOAL_NAME[ob.goal] + ' · ' + wk + ' 週 · ' + (ob.goal === 'keep' ? '維持 ' + num(ob.w) : num(ob.w) + ' → ' + num(ob.tw)) + ' kg<br>每完成一次，就蓋一顆地瓜章。') +
         (ob.cards.forEach(function(c, i){ (c.opt ? more : base).push(cardHtml(c, i)); }), base.join('')) +
         (more.length ? '<div><h2 style="font-size:18px">想再多做一點？</h2><p class="sub" style="margin-top:4px">可以現在加，也可以先把前三張做穩，之後在「規劃下週」再加。</p></div>' + more.join('') : '') +
         '<button class="btn btn-main" data-act="next" style="flex:none">就用這' + ['', '一', '兩', '三', '四', '五'][nOn] + '張</button><p class="foot">之後每週都可以再新增或調整。</p>';
@@ -940,7 +949,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     var c = checkBody(), m = document.getElementById('obMsg'), box = document.getElementById('box-tw');
     m.className = 'msg ' + (c.ok ? 'ok' : c.quiet ? '' : 'bad'); m.textContent = c.msg;
     m.style.background = c.quiet ? 'var(--bg)' : '';
-    box.classList.toggle('bad', !!c.bad);
+    if(box) box.classList.toggle('bad', !!c.bad);
     var b = document.getElementById('obNext'); b.disabled = !c.ok; b.textContent = c.bad ? '請先調整目標體重' : '下一步';
   }
   function obGo(step){ ob.step = step; renderOnboard(); window.scrollTo(0, 0); }
@@ -949,7 +958,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     var ln = ob.goal === 'lose' ? loseNumbers() : null;
     refreshWeek();
     save('bd:plan', Object.assign({ goalType:ob.goal, startWeek:weekKey, weeks:weeks, pace:ob.pace, heightCm:num(ob.h), startWeightKg:w, targetWeightKg:tw,
-      startBodyFatPct:num(ob.f), targetBodyFatPct:num(ob.tf), weeklyChangeKg:r2((tw - w) / weeks),
+      startBodyFatPct:null, targetBodyFatPct:null, weeklyChangeKg:r2((tw - w) / weeks),
       dietPrefs:Object.keys(ob.prefs).filter(function(k){ return ob.prefs[k]; }), dietNote:ob.note.trim() }, ln || {}));
     save('bd:habits:'+weekKey, ob.cards.filter(function(c){ return c.on; }).map(function(c){ return { id:c.id, kind:c.kind, title:c.title, goal:c.goal, icon:c.icon, when:c.when, how:ln ? loseHow(c, ln) : c.how }; }));
     try{ localStorage.removeItem('bd:habits:'+nextKey); }catch(e){} delete mem['bd:habits:'+nextKey];

@@ -6,7 +6,7 @@ create extension if not exists "pgcrypto";
 
 -- ---------- 列舉 ----------
 create type auth_provider as enum ('apple', 'google', 'line', 'email');
-create type goal_type     as enum ('gain', 'lose', 'muscle', 'keep');
+create type goal_type     as enum ('gain', 'lose', 'muscle', 'keep');   -- muscle 已不提供，保留給舊資料
 create type plan_pace     as enum ('steady', 'fast');
 create type plan_status   as enum ('active', 'completed', 'abandoned');
 create type habit_kind    as enum ('diet', 'strength', 'cardio', 'sleep', 'weigh', 'custom');
@@ -59,8 +59,8 @@ create table plans (
   height_cm           numeric(4,1) not null,
   start_weight_kg     numeric(4,1) not null,
   target_weight_kg    numeric(4,1) not null,
-  start_body_fat_pct  numeric(3,1),            -- 選填
-  target_body_fat_pct numeric(3,1),            -- 選填
+  start_body_fat_pct  numeric(3,1),            -- App 目前不收集
+  target_body_fat_pct numeric(3,1),            -- App 目前不收集
   weekly_change_kg    numeric(4,2) not null,   -- (目標 - 起始) / 週數，增重為正、減重為負
   -- 減重計畫的建議數字（其他目標為 null）
   daily_deficit_kcal  smallint,                -- 每天的熱量赤字 = 每週減的公斤 × 7700 ÷ 7
@@ -70,9 +70,11 @@ create table plans (
   bed_time            time,                    -- 使用者設定的上床時間
   wake_time           time,                    -- 使用者設定的起床時間
   created_at          timestamptz  not null default now(),
-  -- 目標體重必須在健康範圍：BMI 18.5–27（門檻待營養師確認）
-  constraint target_bmi_healthy check (
-    target_weight_kg / ((height_cm / 100) ^ 2) between 18.5 and 27
+  -- 目標體重不必落在健康範圍，只要往健康的方向走（規則在 App，見 docs/data-model.md）。
+  -- 這裡只擋方向明顯錯的：減重不能低於 BMI 18.5，增重不能高於 BMI 24（門檻待營養師確認）。
+  constraint target_bmi_direction check (
+    (goal_type <> 'lose' or target_weight_kg / ((height_cm / 100) ^ 2) >= 18.5) and
+    (goal_type <> 'gain' or target_weight_kg / ((height_cm / 100) ^ 2) <= 24.05)
   )
 );
 create unique index one_active_plan on plans (user_id) where status = 'active';
