@@ -87,13 +87,37 @@ https://sutsz.github.io/BetterDay/privacy.html
 **Notes**
 
 ```
-The app can be used fully without an account: tap "先不登入，直接開始" (Continue without signing in) on the first screen.
+1. SCREEN RECORDING
+A screen recording captured on a physical iPhone is attached to our reply in App Store Connect. It starts with launching the app and shows onboarding, the main features, Sign in with Apple, and account deletion. The app has no paid content, and no user-generated content is shared: anything a user types is visible only to that user.
 
-Sign in with Apple and Google sign-in are optional and only sync the user's data across devices. Account deletion is available in the app: 計畫 (Plan) tab → scroll to the bottom → 刪除帳號和所有資料 (Delete account and all data).
+2. PURPOSE AND AUDIENCE
+地瓜卡 (Habit Stamp Card) is a weekly habit tracker designed like a stamp card. It is for Traditional Chinese-speaking adults who want to gain, lose, or maintain weight by building small, steady habits. Many people give up on calorie counting because it takes too much effort. Our app instead suggests a few weekly habits (diet, strength, cardio) based on the user's goal. The user stamps the card each time they complete one, and can follow weekly progress and weight trend over time.
 
-Beyond the web content, the app uses native features: Sign in with Apple, Google sign-in, and local notifications (a daily 8pm reminder when no habit was stamped that day).
+3. SETUP AND ACCESS
+No login, demo account, or sample file is needed.
+- On the first screen, tap "先不登入，直接開始" (Start without signing in).
+- Choose a goal, enter height and weight (for example 163.5 cm, 49 kg, target 53 kg), then follow the steps to finish setup.
+- 本週 (This week): tap "蓋章" (Stamp) to record a habit.
+- 計畫 (Plan): enter weekly average weight, see the trend chart, turn the daily reminder on or off, and view health sources.
+- 過去 (History), 採買 (Shopping list), 記錄 (Food and symptom notes): the other tabs.
+- Optional sign-in: Apple or Google, on the first screen or at the bottom of 計畫. It only syncs the user's own data across devices.
+- Account deletion: sign in, then 計畫 > scroll to the bottom > "刪除帳號和所有資料" (Delete account and all data).
 
-The app does not read from or write to HealthKit. Weight and nutrition guidance is general wellness information, shown with a notice to consult a doctor or dietitian.
+4. EXTERNAL SERVICES
+- Sign in with Apple and Google Sign-In: optional authentication.
+- Cloudflare Workers and D1: our backend and database, used only for signed-in users.
+- GitHub Pages: hosts our privacy policy.
+- Google Fonts: loads the app's fonts.
+The app uses no AI services, payment processors, analytics, or advertising. Daily reminders are local notifications. The app does not use HealthKit.
+
+5. REGIONAL DIFFERENCES
+None. The app functions the same in all regions. The interface is in Traditional Chinese.
+
+6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL
+The app is a general wellness habit tracker. It is not a medical device and does not diagnose or treat any condition. General guidance cites public sources (such as Taiwan's Health Promotion Administration, WHO, CDC, and NHS) in 計畫 > 資料來源 (Sources), and users are advised to consult a doctor or dietitian. The app includes no protected third-party material that requires authorization; its fonts are used under open licenses.
+
+7. IN-APP PURCHASE
+None. The app is free, with no in-app purchases or subscriptions.
 ```
 
 ### App Store Version Release
