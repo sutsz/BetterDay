@@ -98,7 +98,7 @@ create table habits (
   plan_id     uuid       references plans(id) on delete set null,   -- 由哪個計畫產生；自己加的為 null
   kind        habit_kind not null,
   title       text       not null check (char_length(title) <= 16),
-  icon        text       not null,   -- 地瓜章代碼：bowl / lift / run / weigh / water / sleep / stretch / heart / plan / shield / star
+  icon        text       not null,   -- 地瓜章代碼：bowl / lift / run / weigh / water / sleep / stretch / heart / plan / shield / star / meditate / tidy / walk / read / garden / tea / sweep
   when_text   text,                  -- 什麼時候打卡
   how_text    text,                  -- 做法說明
   archived_at timestamptz,

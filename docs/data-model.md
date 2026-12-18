@@ -130,10 +130,18 @@ Onboarding 填的是第一筆，之後每次更新再加一列。
 | plan_id | uuid | 由哪個計畫產生。使用者自己加的為 null |
 | kind | enum | `diet` 飲食 / `strength` 無氧 / `cardio` 有氧 / `sleep` 作息 / `weigh` 量體重 / `custom` 自訂 |
 | title | text | 名稱，最多 16 字 |
-| icon | text | 地瓜章代碼：`bowl` `lift` `run` `weigh` `water` `sleep` `stretch` `heart` `plan` `shield` `star` |
+| icon | text | 地瓜章代碼：`bowl` `lift` `run` `weigh` `water` `sleep` `stretch` `heart` `plan` `shield` `star` `meditate` `tidy` `walk` `read` `garden` `tea` `sweep` |
 | when_text | text | 什麼時候打卡 |
 | how_text | text | 做法說明 |
 | archived_at | timestamptz | 封存時間 |
+
+### 地瓜章解鎖
+
+新增習慣時能選的地瓜章要慢慢抽，規則在 App 裡算。
+
+- 一開始能選的：計畫給的習慣卡用到的地瓜章，加上「其他」（`star`）；不足 4 個時隨機補到 4 個。
+- 每集滿一張卡（某個習慣某一週的章數達到 `weekly_goal`），從還沒有的章裡隨機抽一個，跳出卡片顯示抽到哪一個。
+- 抽到的照順序存在 `bd:drawn`（代碼陣列），抽到就不收回。該抽幾次 = 起始補的數量 + 集滿的張數，所以撤回再蓋不會重抽。
 
 ### 各目標產生的三張卡
 
@@ -153,7 +161,7 @@ Onboarding 填的是第一筆，之後每次更新再加一列。
 |---|---|---|
 | habit_id | uuid | 對應 habits |
 | week_start | date | 該週週一 |
-| weekly_goal | smallint | 每週目標次數，1–14 |
+| weekly_goal | smallint | 每週目標次數，App 裡是 1–7（一天只能蓋一個章）。資料庫允許到 14，保留給舊資料，App 讀到超過 7 的當成 7 |
 | sort_order | smallint | 顯示順序 |
 
 「規劃下週習慣」就是新增或修改下一週的 week_habits。
@@ -169,7 +177,8 @@ Onboarding 填的是第一筆，之後每次更新再加一列。
 | undone_at | timestamptz | 撤回時間。有值表示這個章不算 |
 
 - 某習慣某週的章數 = `undone_at` 為 null 的列數。
-- 章數 ≥ `weekly_goal` 就是達成。達成後可以繼續蓋，多的算加碼。
+- 每個習慣一天（台北時間）只能蓋一個章，由 App 控制。撤回當天的章之後可以再蓋。
+- 章數 ≥ `weekly_goal` 就是達成。達成後隔天還可以繼續蓋，多的算加碼。
 - 撤回：每次蓋章後只能撤回一次，由 App 控制。
 
 ## weekly_weights 每週平均晨重
@@ -227,8 +236,9 @@ Onboarding 完成後，依主要目標和飲食習慣產生建議清單，不跟
 | `bd:cloud:<userId>` | 測試用假登入的「雲端」備份：該帳號所有 `bd:*` 資料的快照 | 接上後端後移除 |
 | `bd:plan` | `{ goalType, startWeek, weeks, pace, heightCm, startWeightKg, targetWeightKg, startBodyFatPct, targetBodyFatPct, weeklyChangeKg, dietPrefs[], dietNote, dailyDeficitKcal, proteinMinG, proteinMaxG, waterMl, bedTime, wakeTime }` | plans、body_measurements、diet_preferences |
 | `bd:habits:<week_start>` | `[{ id, kind, title, goal, icon, when, how }]` | habits、week_habits |
-| `bd:week:<week_start>` | `{ counts: { habitId: n }, undo: { habitId: bool } }` | stamps（前端只存次數，不存每一次的時間） |
+| `bd:week:<week_start>` | `{ counts: { habitId: n }, undo: { habitId: bool }, last: { habitId: 'YYYY-MM-DD' } }`，`last` 是最後一次蓋章的日期，用來擋一天蓋兩個 | stamps（前端只存次數，不存每一次的時間） |
 | `bd:wt:<week_start>` | 數字 | weekly_weights |
+| `bd:drawn` | `[icon]` 抽到的地瓜章代碼，照抽到的順序 | 後端還沒有對應的表 |
 | `bd:shop` | `{ items: [{ name, group, source, sourceRef }], checked: { name: true }, removed: [name] }` | shopping_items |
 | `bd:note:<week_start>` | 字串 | symptom_notes |
 

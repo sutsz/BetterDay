@@ -91,6 +91,8 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
 .pick input{position:absolute;opacity:0;pointer-events:none}
 .pick:has(input:checked){border-color:var(--brown);background:var(--butter);color:var(--brown-ink)}
 .pick:has(input:focus-visible){outline:2px solid var(--brown)}
+.pick.locked{cursor:default}
+.pick.locked img{filter:brightness(0);opacity:.18}
 .stepper{display:flex;align-items:center;gap:6px}
 .stepper span{min-width:46px;text-align:center;font-family:'LINE Seed JP',Huninn,sans-serif;font-size:18px}
 .hist-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:0;background:var(--bg);border-radius:14px;padding:8px 10px;margin-top:4px}
@@ -105,6 +107,17 @@ details.prev pre{margin:0;padding:0 18px 16px;font-family:inherit;font-size:14px
 .acct .av{width:44px;height:44px;flex:none;border-radius:50%;background:var(--butter);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brown-ink)}
 #planDaily[hidden]{display:none!important}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.btn-main:disabled{opacity:1;background:#EADBC8;color:var(--brown-ink);box-shadow:none;cursor:default}
+.prize{width:100%;max-width:340px;background:var(--card);border-radius:28px;padding:26px 22px 22px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;overflow:hidden;animation:prizeIn .35s cubic-bezier(.3,1.4,.5,1)}
+.prize-art{position:relative;width:176px;height:176px;margin:14px 0 6px;border-radius:50%;background:var(--butter);display:flex;align-items:center;justify-content:center}
+.prize-art::before{content:'';position:absolute;inset:-26px;border-radius:50%;background:repeating-conic-gradient(rgba(232,150,60,.3) 0 10deg,transparent 10deg 30deg);-webkit-mask:radial-gradient(circle,transparent 86px,#000 88px,transparent 114px);mask:radial-gradient(circle,transparent 86px,#000 88px,transparent 114px);animation:prizeSpin 16s linear infinite,prizeFade .4s .9s both}
+.prize-art img{position:relative;animation:prizeReveal 1.2s both}
+.prize h2,.prize .sub,.prize .btn{animation:prizeFade .4s .9s both}
+@keyframes prizeIn{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes prizeSpin{to{transform:rotate(360deg)}}
+@keyframes prizeFade{0%{opacity:0}100%{opacity:1}}
+@keyframes prizeReveal{0%{filter:brightness(0);opacity:.2;transform:scale(.86) rotate(0)}15%{filter:brightness(0);opacity:.2;transform:scale(.86) rotate(-7deg)}30%{filter:brightness(0);opacity:.2;transform:scale(.86) rotate(7deg)}45%{filter:brightness(0);opacity:.2;transform:scale(.86) rotate(-7deg)}60%{filter:brightness(0);opacity:.2;transform:scale(.86) rotate(0)}78%{filter:none;opacity:1;transform:scale(1.18)}100%{filter:none;opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.prize,.prize-art::before,.prize-art img,.prize h2,.prize .sub,.prize .btn{animation:none}}
 .tabs[hidden]{display:none}
 .ob{display:flex;flex-direction:column;gap:18px;min-height:calc(100dvh - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 .app.onb{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
@@ -203,6 +216,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
       <legend style="font-size:14px;font-weight:700;padding:0;margin-bottom:8px">選一個地瓜章</legend>
       <div class="picker" id="picker"></div>
+      <p class="sub" id="unlockHint"></p>
     </fieldset>
     <button class="btn btn-main" type="submit">加到下週</button>
   </form>
@@ -321,6 +335,15 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     <button class="btn btn-ghost" id="authCancel" style="flex:none">取消</button>
   </div>
 </div>
+<div class="sheet-wrap" id="prize" hidden style="align-items:center;padding:24px">
+  <div class="prize" role="dialog" aria-modal="true" aria-labelledby="prizeTitle">
+    <span class="done-tag nowrap">集滿一張卡</span>
+    <div class="prize-art" id="prizeArt"></div>
+    <h2 id="prizeTitle" style="font-size:22px"></h2>
+    <p class="sub" id="prizeSub"></p>
+    <button class="btn btn-main" id="prizeOk" style="flex:none;align-self:stretch">收下</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -352,7 +375,8 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
   refreshWeek();
 
   // ---------- 地瓜插畫（使用者提供的水彩圖，裁切後放在 stamps/） ----------
-  var ICON_LABEL = { bowl:'飲食', lift:'重訓', weigh:'體重', water:'補水', sleep:'睡眠', stretch:'伸展', run:'有氧', heart:'身心', plan:'計畫', shield:'免疫', star:'其他' };
+  var ICON_LABEL = { bowl:'飲食', lift:'重訓', weigh:'體重', water:'補水', sleep:'睡眠', stretch:'伸展', run:'有氧', heart:'身心', plan:'計畫', shield:'免疫', star:'其他',
+    meditate:'冥想', tidy:'整理', walk:'散步', read:'閱讀', garden:'澆水', tea:'喝茶', sweep:'打掃' };
   function iconKey(k){ return ICON_LABEL[k] ? k : 'star'; }
   function art(key, size, label){
     return '<img src="stamps/'+iconKey(key)+'.png" width="'+size+'" height="'+size+'" alt="'+(label?esc(label):'')+'" style="display:block">';
@@ -372,18 +396,46 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
       how:'固定同一台體重計、穿差不多的衣服。\n這裡只記錄量了幾次，平均體重可以填在「計畫」分頁。' }
   ];
   function clone(x){ return JSON.parse(JSON.stringify(x)); }
+  // 每個習慣一天只能蓋一個章，所以每週目標最多 7 次。以前設超過 7 的，當成 7。
+  function capGoals(list){ list.forEach(function(h){ if(h.goal > 7) h.goal = 7; }); return list; }
+  function todayKey(){ return iso(taipeiNow()); }
   // 某週的習慣清單：有存就用；沒存就沿用之前最近一週的設定，沒有就用預設
   function habitsFor(key){
     var own = load('bd:habits:'+key, null);
-    if(own) return own;
+    if(own) return capGoals(own);
     var earlier = keysWith('bd:habits:').filter(function(k){ return k < key; });
     var list = earlier.length ? load('bd:habits:'+earlier[earlier.length-1], null) : null;
-    list = clone(list || DEFAULT_HABITS);
+    list = capGoals(clone(list || DEFAULT_HABITS));
     if(key === weekKey) save('bd:habits:'+key, list); // 本週開始後固定下來，之後的規劃不會改到它
     return list;
   }
   function weekState(key){ return load('bd:week:'+(key||weekKey), { counts:{}, undo:{} }); }
   function weekDone(key){ var st = weekState(key), hs = habitsFor(key), d = 0; hs.forEach(function(h){ if((st.counts[h.id]||0) >= h.goal) d++; }); return { done:d, total:hs.length }; }
+
+  // ---------- 地瓜章解鎖 ----------
+  // 一開始能選的地瓜章：計畫給的習慣卡用到的，加上「其他」，不足 4 個時隨機補到 4 個。
+  // 之後每集滿一張卡（某習慣某週達成），從還沒有的章裡隨機抽一個。抽到的存在 bd:drawn，抽到就不收回。
+  var START_ICONS = 4;
+  function unlockState(){
+    // base：計畫給的習慣卡用到的章。自己新增的習慣（id 是 h 加時間）選的是已經有的章，不算進起始數量。
+    var base = { star:true }, set = { star:true }, lists = keysWith('bd:habits:').map(function(k){ return load('bd:habits:'+k, null); });
+    lists.push(habitsFor(weekKey));
+    lists.forEach(function(l){ (l||[]).forEach(function(h){ var k = iconKey(h.icon); set[k] = true; if(h.kind || !/^h[0-9a-z]{6,}$/.test(h.id)) base[k] = true; }); });
+    var filled = 0;
+    keysWith('bd:week:').forEach(function(k){ if(k <= weekKey) filled += weekDone(k).done; });
+    var drawn = load('bd:drawn', []).filter(function(k){ return ICON_LABEL[k]; }), had = drawn.length;
+    drawn.forEach(function(k){ set[k] = true; });
+    // 應該抽過幾次 = 起始補的 + 集滿的張數。撤回再蓋不會多抽，因為抽過的次數只增不減。
+    var want = Math.max(0, START_ICONS - Object.keys(base).length) + filled, got = null;
+    while(drawn.length < want){
+      var pool = Object.keys(ICON_LABEL).filter(function(k){ return !set[k]; });
+      if(!pool.length) break;
+      got = pool[Math.floor(Math.random() * pool.length)]; drawn.push(got); set[got] = true;
+    }
+    if(drawn.length !== had) save('bd:drawn', drawn);
+    var keys = Object.keys(ICON_LABEL);
+    return { set:set, got:got, open:keys.filter(function(k){ return set[k]; }), locked:keys.filter(function(k){ return !set[k]; }) };
+  }
 
   // ---------- 本週 ----------
   var openHow = {}, lastStamped = null;
@@ -394,7 +446,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     var hs = habitsFor(weekKey), st = weekState(), done = 0, html = '';
     hs.forEach(function(h){
       var n = Math.max(0, st.counts[h.id]||0), isDone = n >= h.goal; if(isDone) done++;
-      var canUndo = !!st.undo[h.id] && n > 0, cells = '';
+      var canUndo = !!st.undo[h.id] && n > 0, cells = '', today = !!st.last && st.last[h.id] === todayKey();
       var shown = Math.max(h.goal, n);
       for(var i=0;i<shown;i++){
         var rot = ((i*37)%13)-6, bonus = i >= h.goal, pop = (lastStamped === h.id && i === n-1) ? ' pop' : '';
@@ -409,7 +461,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="count">'+n+' / '+h.goal+'</span>' +
         (isDone ? (n > h.goal ? '<span class="bonus-tag">加碼 +'+(n-h.goal)+'</span>' : '<span class="done-tag">達成</span>') : '<span class="sub" style="font-size:11px">每週 '+h.goal+' 次</span>') + '</div></div>' +
         '<div class="cells">'+cells+'</div>' +
-        '<div class="row"><button class="btn btn-main" data-stamp="'+h.id+'">'+(isDone?'再蓋一個':'蓋章')+'</button>' +
+        '<div class="row"><button class="btn btn-main" data-stamp="'+h.id+'"'+(today?' disabled':'')+'>'+(today?'今天蓋過了，明天見':isDone?'再蓋一個':'蓋章')+'</button>' +
         '<button class="btn btn-ghost" data-undo="'+h.id+'"'+(canUndo?'':' disabled')+'>撤回</button></div>' +
         (h.how ? '<button class="link" data-how="'+h.id+'" aria-expanded="'+o+'">'+(o?'收起做法':'查看做法')+'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate('+(o?180:0)+'deg)"><path d="M6 9l6 6 6-6"/></svg></button>' + (o ? '<p class="how">'+esc(h.how)+'</p>' : '') : '') +
         '</article>';
@@ -428,17 +480,29 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     var st = weekState(), hs = habitsFor(weekKey);
     if(b.dataset.stamp){
       var h = hs.filter(function(x){ return x.id === b.dataset.stamp; })[0]; if(!h) return;
-      var n = (st.counts[h.id]||0) + 1;
-      st.counts[h.id] = n; st.undo[h.id] = true; save('bd:week:'+weekKey, st); Remind.stamped(1);
+      st.last = st.last || {};
+      if(st.last[h.id] === todayKey()) return;   // 每個習慣一天只能蓋一個
+      var n = (st.counts[h.id]||0) + 1, got; unlockState();
+      st.counts[h.id] = n; st.undo[h.id] = true; st.last[h.id] = todayKey(); save('bd:week:'+weekKey, st); Remind.stamped(1);
       lastStamped = h.id; renderHome();
-      if(n === h.goal) toast(h.title + ' 本週達成！'); else if(n > h.goal) toast('加碼 +' + (n-h.goal) + '，好棒');
+      if(n === h.goal){ if((got = unlockState().got)) showPrize(got, h.title); else toast(h.title + ' 本週達成！'); } else if(n > h.goal) toast('加碼 +' + (n-h.goal) + '，好棒');
     } else if(b.dataset.undo){
       var id = b.dataset.undo; if(!st.undo[id] || !(st.counts[id] > 0)) return;
-      st.counts[id]--; st.undo[id] = false; save('bd:week:'+weekKey, st); Remind.stamped(-1); renderHome();
+      st.counts[id]--; st.undo[id] = false; if(st.last) delete st.last[id]; save('bd:week:'+weekKey, st); Remind.stamped(-1); renderHome();
     } else if(b.dataset.how){
       openHow[b.dataset.how] = !openHow[b.dataset.how]; renderHome();
     }
   });
+
+  // 集滿一張卡抽到新地瓜章時跳出來的卡片
+  function showPrize(icon, title){
+    document.getElementById('prizeArt').innerHTML = art(icon, 132, ICON_LABEL[icon] + '地瓜');
+    document.getElementById('prizeTitle').textContent = '抽到「' + ICON_LABEL[icon] + '地瓜」！';
+    document.getElementById('prizeSub').textContent = '「' + title + '」本週達成，新增習慣時可以選它。';
+    document.getElementById('prize').hidden = false;
+    document.getElementById('prizeOk').focus();
+  }
+  document.getElementById('prize').addEventListener('click', function(e){ if(e.target === this || e.target.id === 'prizeOk') this.hidden = true; });
 
   // ---------- 規劃下週 ----------
   var newGoal = 3, newIcon = 'water';
@@ -453,26 +517,33 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
         '<span class="habit-icon" style="width:52px;height:52px;border-radius:16px">'+art(h.icon, 44)+'</span>' +
         '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="r" style="font-size:16px">'+esc(h.title)+'</span><span class="sub">每週 '+h.goal+' 次</span></span>' +
         '<button class="icon-btn" data-g="'+i+'" data-d="-1" aria-label="'+esc(h.title)+' 減少一次"'+(h.goal<=1?' disabled':'')+'>−</button>' +
-        '<button class="icon-btn" data-g="'+i+'" data-d="1" aria-label="'+esc(h.title)+' 增加一次"'+(h.goal>=14?' disabled':'')+'>+</button>' +
+        '<button class="icon-btn" data-g="'+i+'" data-d="1" aria-label="'+esc(h.title)+' 增加一次"'+(h.goal>=7?' disabled':'')+'>+</button>' +
         '<button class="del" data-rm="'+i+'" aria-label="移除 '+esc(h.title)+'">×</button></div>';
     }).join('') : '<p class="sub" style="text-align:center;padding:12px">下週還沒有習慣，從下面新增一個吧。</p>';
     document.getElementById('resetNext').hidden = !load('bd:habits:'+nextKey, null);
     document.getElementById('goalVal').textContent = newGoal + ' 次';
-    document.getElementById('picker').innerHTML = Object.keys(ICON_LABEL).map(function(k){
+    var ul = unlockState();
+    if(!ul.set[newIcon]) newIcon = ul.open[0];
+    document.getElementById('picker').innerHTML = ul.open.map(function(k){
       return '<label class="pick"><input type="radio" name="icon" value="'+k+'"'+(k===newIcon?' checked':'')+'>'+art(k, 40)+ICON_LABEL[k]+'</label>';
-    }).join('');
+    }).concat(ul.locked.map(function(k){
+      return '<span class="pick locked" role="img" aria-label="還沒抽到的地瓜章">'+art(k, 40)+'<span aria-hidden="true">？？</span></span>';
+    })).join('');
+    document.getElementById('unlockHint').textContent = ul.locked.length
+      ? '每集滿一張卡，就能抽一個新地瓜。還有 ' + ul.locked.length + ' 個沒抽到。'
+      : '所有地瓜章都抽到了！';
   }
   document.getElementById('nextList').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
     var list = nextHabits();
     if(b.dataset.rm != null){ var r = list.splice(+b.dataset.rm, 1)[0]; saveNext(list); renderNext(); toast('已從下週移除「' + r.title + '」'); }
-    else if(b.dataset.g != null){ var h = list[+b.dataset.g]; h.goal = Math.max(1, Math.min(14, h.goal + (+b.dataset.d))); saveNext(list); renderNext(); }
+    else if(b.dataset.g != null){ var h = list[+b.dataset.g]; h.goal = Math.max(1, Math.min(7, h.goal + (+b.dataset.d))); saveNext(list); renderNext(); }
   });
   document.getElementById('resetNext').addEventListener('click', function(){
     try{ localStorage.removeItem('bd:habits:'+nextKey); }catch(e){} delete mem['bd:habits:'+nextKey]; renderNext(); toast('下週改回和本週一樣');
   });
   document.getElementById('goalMinus').addEventListener('click', function(){ newGoal = Math.max(1, newGoal-1); document.getElementById('goalVal').textContent = newGoal + ' 次'; });
-  document.getElementById('goalPlus').addEventListener('click', function(){ newGoal = Math.min(14, newGoal+1); document.getElementById('goalVal').textContent = newGoal + ' 次'; });
+  document.getElementById('goalPlus').addEventListener('click', function(){ newGoal = Math.min(7, newGoal+1); document.getElementById('goalVal').textContent = newGoal + ' 次'; });
   document.getElementById('picker').addEventListener('change', function(e){ if(e.target.name === 'icon') newIcon = e.target.value; });
   document.getElementById('habitForm').addEventListener('submit', function(e){
     e.preventDefault();
@@ -924,7 +995,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
             (!c.on && c.id === 'diet' && ob.goal === 'lose' ? '<p class="msg" style="background:var(--bg)">熱量赤字、多吃什麼和少吃什麼的建議寫在這張卡裡，不加的話之後就看不到。</p>' : '') +
             (!c.on ? '' : '<div class="row" style="justify-content:space-between;padding:6px 6px 6px 14px;border-radius:16px;background:var(--bg)" role="group" aria-label="'+esc(c.title)+' 每週次數"><span class="nowrap" style="font-size:14px;font-weight:700">每週次數</span><div class="stepper">' +
             '<button type="button" class="icon-btn" style="width:44px;height:44px" data-act="cgoal" data-i="'+i+'" data-d="-1" aria-label="減少一次"'+(c.goal<=1?' disabled':'')+'>−</button><span class="nowrap">'+c.goal+' 次</span>' +
-            '<button type="button" class="icon-btn" style="width:44px;height:44px" data-act="cgoal" data-i="'+i+'" data-d="1" aria-label="增加一次"'+(c.goal>=14?' disabled':'')+'>+</button></div></div>') + '</article>';
+            '<button type="button" class="icon-btn" style="width:44px;height:44px" data-act="cgoal" data-i="'+i+'" data-d="1" aria-label="增加一次"'+(c.goal>=7?' disabled':'')+'>+</button></div></div>') + '</article>';
       }
     } else if(ob.step === 'shop'){
       var groups = [], by = {}, toBuy = 0;
@@ -982,7 +1053,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     else if(act === 'pref'){ ob.prefs[b.dataset.id] = !ob.prefs[b.dataset.id]; renderOnboard(); }
     else if(act === 'pace'){ ob.pace = b.dataset.id; renderOnboard(); }
     else if(act === 'xtoggle'){ var x = ob.cards[+b.dataset.i]; if(x.on && ob.cards.filter(function(c){ return c.on; }).length === 1) return; x.on = !x.on; renderOnboard(); }
-    else if(act === 'cgoal'){ var c = ob.cards[+b.dataset.i]; c.goal = Math.max(1, Math.min(14, c.goal + (+b.dataset.d))); renderOnboard(); }
+    else if(act === 'cgoal'){ var c = ob.cards[+b.dataset.i]; c.goal = Math.max(1, Math.min(7, c.goal + (+b.dataset.d))); renderOnboard(); }
     else if(act === 'sdel'){ e.preventDefault(); ob.shop.gone[b.dataset.n] = true; renderOnboard(); }
     else if(act === 'finish'){ finishOnboard(); }
     else if(act === 'next'){
