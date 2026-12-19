@@ -91,7 +91,8 @@ create table diet_preferences (
 );
 
 -- ---------- 習慣 ----------
--- 習慣的定義。onboarding 產生三張，使用者之後可以自己加。
+-- 習慣的定義。onboarding 產生三張，其中一張固定是量晨重（kind = 'weigh'，不能移除）。
+-- 免費版一週最多三張習慣卡，由 App 控制；已經超過的舊資料保留。
 create table habits (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid       not null references users(id) on delete cascade,
@@ -128,7 +129,16 @@ create table stamps (
 );
 create index on stamps (week_habit_id) where undone_at is null;
 
--- 每週平均晨重（選填），用來畫體重走勢
+-- 每天的晨重：在量晨重卡輸入，一天（台北時間）一筆，同一天再輸入就覆蓋。輸入當天第一筆時 App 會同時蓋一個章。
+create table daily_weights (
+  user_id     uuid         not null references users(id) on delete cascade,
+  measured_on date         not null,
+  weight_kg   numeric(4,1) not null check (weight_kg between 25 and 250),
+  updated_at  timestamptz  not null default now(),
+  primary key (user_id, measured_on)
+);
+
+-- 每週平均晨重，用來畫體重走勢。由該週的 daily_weights 自動算；改版前手動填的保留。
 create table weekly_weights (
   user_id       uuid         not null references users(id) on delete cascade,
   week_start    date         not null,
