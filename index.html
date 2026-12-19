@@ -163,7 +163,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
 .wt-box input{flex:1;min-width:0;width:100%;border:0;background:transparent;font-size:22px;font-weight:700;outline:none}
 .wt-box input::placeholder{font-size:15px;font-weight:400;color:var(--muted)}
 .wt-box .u{font-size:14px;color:var(--muted)}
-#habitForm[hidden],#habitFull[hidden],#wtForm[hidden],#wtGo[hidden],#wtDays[hidden]{display:none}
+#habitForm[hidden],#habitFull[hidden],#wtForm[hidden],#wtGo[hidden],#wtDays[hidden],.link[hidden]{display:none}
 .nowrap{white-space:nowrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
@@ -232,7 +232,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
 
   <div class="card" id="habitFull" hidden>
     <div class="row" style="justify-content:space-between"><h2>新增一個習慣</h2><span class="pill" id="habitFullN" style="font-weight:700"></span></div>
-    <p style="margin:0;font-size:14px;line-height:1.6">目前最多三張習慣卡。想加新的習慣，請先按 × 移除上面其中一張。量晨重是固定的，不能移除。</p>
+    <p style="margin:0;font-size:14px;line-height:1.6" id="habitFullMsg"></p>
     <button class="btn btn-main" type="button" disabled>新增習慣</button>
   </div>
   <form class="card" id="habitForm">
@@ -284,7 +284,8 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     <div class="row" style="align-items:baseline;gap:8px"><span class="big" id="wtAvg"></span><span class="r" style="font-size:18px">kg</span><span class="sub" id="wtCount" style="margin-left:auto"></span></div>
     <div class="row" id="wtDays" style="gap:8px;flex-wrap:wrap"></div>
     <p class="sub" id="wtHint"></p>
-    <form class="row" id="wtForm" novalidate hidden><label class="wt-box"><span class="sr">今天的晨重（公斤）</span><input id="wtIn" type="number" inputmode="decimal" step="0.1" min="25" max="250" placeholder="今天的晨重" autocomplete="off"><span class="u">kg</span></label><button class="btn btn-main" style="flex:none">記下</button></form>
+    <form class="row" id="wtForm" novalidate hidden><label class="wt-box"><span class="sr">今天的晨重（公斤）</span><input id="wtIn" type="number" inputmode="decimal" step="0.1" min="25" max="250" placeholder="今天的晨重" autocomplete="off"><span class="u">kg</span></label><button class="btn btn-main" style="flex:none" id="wtSave" disabled>記下</button></form>
+    <button class="link" id="wtUndo" type="button" hidden>撤回今天的紀錄</button>
     <p class="msg bad" id="wtErr" role="alert" hidden></p>
     <a class="btn btn-ghost" href="#home" id="wtGo" style="text-decoration:none">去量今天的晨重</a>
   </div>
@@ -721,6 +722,8 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     document.getElementById('resetNext').hidden = !load('bd:habits:'+nextKey, null);
     var full = list.length >= CARD_MAX;
     document.getElementById('habitForm').hidden = full; document.getElementById('habitFull').hidden = !full;
+    var over = list.length - CARD_MAX + 1;
+    document.getElementById('habitFullMsg').textContent = '目前最多三張習慣卡。想加新的習慣，請先按 × 移除上面其中' + (['', '一', '兩', '三', '四', '五'][over] || over + ' ') + '張。量晨重是固定的，不能移除。';
     document.getElementById('habitFullN').textContent = list.length > CARD_MAX ? '已有 ' + list.length + ' 張' : list.length + ' / ' + CARD_MAX + ' 張';
     document.getElementById('goalVal').textContent = newGoal + ' 次';
     var ul = unlockState();
@@ -835,6 +838,8 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     document.getElementById('wtGo').hidden = !hasCard || doneToday;
     document.getElementById('wtForm').hidden = hasCard; document.getElementById('wtErr').hidden = true;
     document.getElementById('wtIn').value = !hasCard && doneToday ? wd[todayKey()] : '';
+    document.getElementById('wtSave').disabled = document.getElementById('wtIn').value === '';
+    document.getElementById('wtUndo').hidden = hasCard || !doneToday;
     document.getElementById('planRange').textContent = md(planMonday(1)) + ' – ' + md(addDays(planMonday(PLAN.weeks), 6));
     document.getElementById('planWeekBadge').textContent = cur < 1 ? '尚未開始' : cur > PLAN.weeks ? '已完成' : '第 ' + cur + ' / ' + PLAN.weeks + ' 週';
     var latest = null;
@@ -874,6 +879,11 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     document.getElementById('weekList').innerHTML = html;
   }
   // 這週還沒有量晨重卡的人（改版前就在用，下週才會多這張卡）先在這裡記，不蓋章
+  document.getElementById('wtIn').addEventListener('input', function(){ document.getElementById('wtSave').disabled = this.value.trim() === ''; document.getElementById('wtErr').hidden = true; });
+  document.getElementById('wtUndo').addEventListener('click', function(){
+    var wd = dayWeights(); if(wd[todayKey()] == null) return;
+    delete wd[todayKey()]; saveDayWeights(weekKey, wd); renderPlan(); toast('已撤回今天的體重');
+  });
   document.getElementById('wtForm').addEventListener('submit', function(e){
     e.preventDefault();
     var r = recordWeight(document.getElementById('wtIn').value, true), err = document.getElementById('wtErr');
@@ -1208,7 +1218,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
       var KIND = { diet:'飲食調整', strength:'無氧', cardio:'有氧', sleep:'作息', weigh:'記錄' }, wk = weekOptions().list.filter(function(x){ return x.id === ob.pace; })[0].weeks;
       var nOn = ob.cards.filter(function(c){ return c.on; }).length, base = [], more = [];
       h = obTop(ob.goal === 'lose' ? 6 : 5) + obHead('你的' + ['', '一', '兩', '三', '四', '五'][nOn] + '張習慣卡', GOAL_NAME[ob.goal] + ' · ' + wk + ' 週 · ' + (ob.goal === 'keep' ? '維持 ' + num(ob.w) : num(ob.w) + ' → ' + num(ob.tw)) + ' kg<br>每完成一次，就蓋一顆地瓜章。') +
-        (ob.cards.forEach(function(c, i){ (c.opt ? more : base).push(cardHtml(c, i)); }), base.join('')) +
+        (ob.cards.forEach(function(c, i){ (c.on ? base : more).push(cardHtml(c, i)); }), base.join('')) +
         (more.length ? '<div><h2 style="font-size:18px">想換別的習慣？</h2><p class="sub" style="margin-top:4px">習慣卡最多三張。' + (nOn >= CARD_MAX ? '下面的卡可以拿來換掉上面其中一張，' : '現在還可以再加 ' + (CARD_MAX - nOn) + ' 張，') + '之後在「規劃下週」也能換。</p></div>' + more.join('') : '') +
         '<button class="btn btn-main" data-act="next" style="flex:none">就用這' + ['', '一', '兩', '三', '四', '五'][nOn] + '張</button><p class="foot">之後每週都可以再調整或換卡。</p>';
       function cardHtml(c, i){
@@ -1534,6 +1544,7 @@ body::before{content:"";position:fixed;top:var(--vv-top,0px);left:0;right:0;heig
     var u = Auth.user(); drop('bd:profile');
     ob = newDraft(); if(u){ ob.user = u; ob.step = 'goal'; } route();
   });
+  document.addEventListener('pointerdown', function(){ document.getElementById('toast').classList.remove('show'); }, true);
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', function(){ if(document.hidden) syncUp(); else { var k = weekKey; refreshWeek(); if(k !== weekKey) route(); Remind.sync(); } });
   window.addEventListener('pagehide', syncUp);
